@@ -1,0 +1,38 @@
+Bạn nhận phần còn lại của dự án ipad-work (Arch Linux ARM cho tablet).
+Chỉ làm OFFLINE. Không tương tác iPad/USB/DFU; không boot/flash.
+
+Đọc trước:
+- docs/CODEX-TASK-REMAINING.md
+- docs/RUNBOOK-IPAD-BOOT.md mục 3.5
+- build/arch-distro/out/releases/dev-20261205-ipad-work-arch3-offline/manifest.json
+- docs/TEST-PLAN.md mục 34
+
+P0 — rebuild helper NBD:
+1. Source: /home/will/.cache/orchard/recipes/nightly-20261203-38fb6b458ed2
+   Patch NBD đã có trong boot/initramfs/recovery/orchard-disk-usb.c.
+2. Kiểm tra docker info. Nếu sandbox không thấy Docker socket, DỪNG và báo,
+   không lách sandbox.
+3. Chạy:
+   cd /home/will/.cache/orchard/recipes/nightly-20261203-38fb6b458ed2/boot/initramfs/recovery
+   OMA_RECOVERY_TOOLS_WORK=/tmp/orchard-tools-arm64 ./build-tools --arch arm64
+4. Verify binary AArch64/static/hash. Backup rồi thay helper cache:
+   /home/will/.cache/orchard/components/tools-published/2104d5f76aea06088444d9b40e14e8ef945ad8a09b91f1e34cc8e7c9f469afbc/orchard-disk-usb
+   (backup .orig-<timestamp>, install mới, ghi hash).
+5. Xác minh helper được stage vào disk-root/đường boot mà không cần iPad.
+
+P1 — polkit:
+- File work/rootfs/etc/polkit-1/rules.d/49-ipad-work.rules
+- Thêm: if (!subject.local || !subject.active) return;
+- Cập nhật cả release root.ext4 (backup trước), rồi tính lại hash/manifest.
+
+P2 — manifest/docs:
+- Chỉ đặt initramfs.initramfs_rebuilt=true khi helper mới thực sự được dùng.
+- Cập nhật docs/TEST-PLAN.md và goal.md.
+
+Ràng buộc:
+- Không chạy DFU/checkm8/gaster/checkra1n; không boot thử trên iPad.
+- Không đổi kernel/DTB/firmware/boot p1 nếu chưa được duyệt.
+- Mọi thay đổi phải có diff, log, hash và backup.
+
+Bắt đầu bằng việc đọc repo, kiểm tra docker info, in kế hoạch 5–8 bước.
+Nếu Docker không truy cập được, dừng ngay và trả về lệnh cần chạy ngoài sandbox.

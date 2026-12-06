@@ -1,0 +1,31 @@
+Bạn nhận bàn giao dự án ipad-work: Arch Linux ARM aarch64 cho tablet, dùng
+Orchard làm hardware layer. Nhiệm vụ của bạn là hoàn thiện và kiểm thử OFFLINE
+image/rootfs. Không tương tác với thiết bị phần cứng.
+
+Repo: /mnt/vault/dev/hardware-lab/ipad-jb
+Build tree: /mnt/vault/dev/hardware-lab/build/arch-distro
+Đọc trước: docs/ARCH-DISTRO.md, docs/TEST-PLAN.md, docs/FAILURES.md,
+docs/RUNBOOK-IPAD-BOOT.md, manifest v3 trong out/releases/.
+
+Ưu tiên:
+1. Patch /home/will/.cache/orchard/recipes/nightly-20261203-38fb6b458ed2/
+   boot/initramfs/recovery/orchard-disk-usb.c để đặt NBD_ATTR_TIMEOUT=30
+   trong kernel_attach(); rebuild initramfs nếu làm được offline, nếu không
+   thì để patch + hướng dẫn build.
+2. Audit USB NCM/serial: 10-usb0.network, ConfigureWithoutCarrier, DHCP,
+   sshd, serial getty ttyGS0; chạy systemd-analyze verify.
+3. Viết script rebuild root ext4 + disk image, giữ UUID
+   e0ce46c1-f228-4e4f-9274-4f3b6117ab6f và label ipad-work; sinh
+   manifest/hash; e2fsck -fn clean; p1 byte-identical.
+4. Test tĩnh touch/OSK/lock/waybar/PIN/powerd, udev/polkit, audio/Wi-Fi/BT.
+5. QEMU aarch64 smoke test tới multi-user nếu khả thi; lưu log.
+
+Ràng buộc:
+- Chỉ offline; không chạy lệnh boot/flash, không ghi bộ nhớ trong.
+- Không đổi kernel/DTB/firmware/boot p1 nếu chưa được duyệt.
+- Không nâng package ngoài pin hiện có.
+- Mọi thay đổi phải có diff, test log và cập nhật docs.
+
+Hãy đọc repo, in kế hoạch 5–8 bước, rồi thực hiện tuần tự trong sandbox.
+Không cần chờ xác nhận từng bước. Nếu gặp việc ngoài phạm vi (phần cứng,
+boot, flash, đổi kernel/boot p1), dừng và ghi lại rõ.
