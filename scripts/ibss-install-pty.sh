@@ -112,8 +112,8 @@ while (( SECONDS < deadline )); do
     runlog="$ROOT/logs/install-pty-$(date +%Y%m%d-%H%M%S).log"
     # Do not feed Enter into the TUI. Orchard's recovery screen treats Enter as
     # "start this attempt again"; an automatic CR turns one failure into an
-    # unbounded retry loop. The operator can press Enter manually only when the
-    # visible TUI genuinely asks for it.
+    # unbounded retry loop. If a recovery prompt appears after a failure, stop
+    # with Ctrl-C and recover from a cold DFU; do not press Enter.
     script -q -e -c "'$ORCHARD_BIN' install '$INDEX' --no-split --yes --ssh --wait 0 --busy-cpu --ibss --password-file '$ROOT/secrets/password.txt' --pin-file '$ROOT/secrets/pin.txt' --log '$runlog'" "$PTYLOG" 9>&-
     rc=$?
     log "orchard install exited $rc; run log: $runlog"

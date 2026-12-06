@@ -251,7 +251,11 @@ RESULT: PASS (warnings are informational).
 
 Safe install path (two DFU stages; see docs/INSTALL-INTERNAL-SAFE.md):
   1. Boot host-backed Linux, wipe only /dev/asp0n1, power off.
-  2. Enter DFU; run scripts/ibss-install-pty.sh and type ERASE.
+  2. Enter DFU; run through the pipeline, not the stage scripts:
+       ALLOW_INTERNAL=1 ./pipeline/run.sh install
+     The pipeline stops usbmuxd, applies the USB profile and runs the
+     installer once; it never auto-retries.
 Do not use scripts/install-full-reset.sh until its unverified RAM-payload
-step is fixed and tested.
+step is fixed and tested. Do not run scripts/ibss-install-pty.sh by hand
+while the pipeline chain exists.
 EOF

@@ -4,7 +4,7 @@
 
 > **2026-12-04 22:00 — hướng hiện tại**: distro **Arch tự phát triển**
 > (`ipad-work`), giữ Orchard boot chain/kernel/DTB/firmware/GPU làm dependency.
-> Image đầu tiên: `build/arch-distro/out/ipad-work-arch-disk.img`; kế hoạch và
+> Image đầu tiên: `build/arch-distro/out/ipad-work-arch-disk-v3.img`; kế hoạch và
 > trạng thái ở [`docs/ARCH-DISTRO.md`](docs/ARCH-DISTRO.md). Phần Omarchy A
 > bên dưới là runbook cũ/fallback, không phải đích cuối.
 
