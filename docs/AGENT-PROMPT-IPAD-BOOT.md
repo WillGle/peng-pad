@@ -285,6 +285,27 @@ is also preserved.
 The iOS setup screen or a working normal-mode device query is separate evidence of
 a successful boot.
 
+## USB port correlation — 2026-12-06 17:40 (hypothesis, one variable to test)
+
+The kernel log (`journalctl -k`) shows the DFU device moved from port `1-1` to
+port `1-2` at 17:00:11, between the 16:53 and 17:03 attempts:
+
+- Every enumeration from 15:26 to 16:53 was on `1-1`. The two attempts that
+  reached `PWND:[gaster]` (15:26:49 and 16:52:53) were both on `1-1`.
+- Every enumeration from 17:00:11 on (17:03, 17:21, 17:22) was on `1-2`. None
+  reached `PWND`.
+- In the 17:22 attempt the device answered its device descriptor after the
+  replug, then failed configuration reads (`-71`, `-110`, `-90`) until the hub
+  gave up at 17:23:43. In the 15:26 success the same `-110` appeared once and
+  `PWND` followed 0.3 s later.
+
+This is a correlation, not a proven cause: the 16:11–16:40 `1-1` attempts did
+not reach `PWND` either, for script reasons. The next hardware attempt should
+change **only** the port (back to the one that enumerates as `1-1`) and look
+for `PWND:[gaster]` in the kernel log. If `1-1` reaches `PWND` again, record
+the physical port and keep it; if it does not, the port is not the
+discriminator and the next variable is the cable.
+
 ## Replug timing and the 1014 gadget — read this before any retry
 
 The 7.3.7 kernel correlation was a **false lead**. `-110` is transient and
