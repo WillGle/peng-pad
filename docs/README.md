@@ -8,6 +8,7 @@ language and live in [`history/`](history/) for evidence only.
 | Document | What it answers |
 | --- | --- |
 | [Agent handoff](AGENT-PROMPT-IPAD-BOOT.md) | Current objective, live-state checks, exact next steps |
+| [DFU → OS](DFU-TO-OS.md) | One-page end-to-end runbook from off to a running system |
 | [Boot chain](BOOT-CHAIN.md) | How DFU → checkm8 → iBSS → m1n1 → Linux works on this iPad |
 | [Device](DEVICE.md) | Hardware facts, USB IDs, IP addresses, serial numbers |
 | [Internal install](INSTALL-INTERNAL-SAFE.md) | Gates, wipe, install, verification, rollback |
