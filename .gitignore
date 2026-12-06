@@ -1,0 +1,17 @@
+# Secrets: never commit
+secrets/
+
+# Large build output and firmware images
+build/
+firmware/
+*.ipsw
+*.img
+*.ext4
+
+# Runtime state and evidence logs: kept on disk, not in git
+logs/
+state/
+
+# Python caches
+__pycache__/
+*.pyc
