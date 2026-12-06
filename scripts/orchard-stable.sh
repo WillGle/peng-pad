@@ -7,6 +7,11 @@ set -uo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 ORIG=${ORCHARD_ORIG:-$HOME/.local/bin/orchard}
 PATCHED=${ORCHARD_PATCHED:-$HOME/.local/bin/orchard-patched}
+# One exploit binary for every route: 0.3.15 reached PWND on this iPad,
+# 0.3.20 never did. Callers may still override ORCHARD_PATCHED.
+if [ -z "${ORCHARD_PATCHED:-}" ] && [ -x "$HOME/.local/bin/orchard-disklog" ]; then
+  PATCHED=$HOME/.local/bin/orchard-disklog
+fi
 RAM_KNOWN="$HOME/.cache/orchard/private/ram-ssh/network_known_hosts"
 LIB=/nix/store/qfqamgswkdrm9klxw335dwcazlc5r2v9-libusb-1.0.29/lib
 export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
