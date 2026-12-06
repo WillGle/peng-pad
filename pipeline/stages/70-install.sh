@@ -11,6 +11,15 @@ cd "$ROOT" || exit 2
 require_pipeline_parent || exit 2
 
 SCOPE=install
+
+# Both doctor and the installer must use the binary that reached PWND.
+# 0.3.20 (orchard-patched) never did on this iPad; the boot route uses the
+# same 0.3.15 disklog. Keep them consistent or doctor rejects the 0.3.15 rule.
+if [ -z "${ORCHARD_PATCHED:-}" ] && [ -x "$HOME/.local/bin/orchard-disklog" ]; then
+  ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog
+  export ORCHARD_PATCHED
+fi
+
 notify_section "stage 70-install"
 notify_info "$SCOPE" "this stage writes internal storage; the iPadOS GPT must already be wiped"
 
