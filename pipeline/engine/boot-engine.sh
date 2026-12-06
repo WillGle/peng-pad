@@ -226,10 +226,15 @@ unload_mfi() {
 }
 
 start_mfi_watch() {
-  if ! need_root; then
-    warn "MFI watcher unavailable without root; continuing without it"
+  # The engine runs detached, without a terminal. A minimal-profile run still
+  # needs this watcher, but it cannot answer a sudo prompt here: skip it when
+  # root is not already available (the stage applied the minimal profile:
+  # the module is blocked and autoprobe=0, so a rebind is not expected).
+  if [ "$(id -u)" -ne 0 ] && ! sudo -n true 2>/dev/null; then
+    warn "MFI watcher unavailable without root; continuing without it (module blocked, autoprobe=0)"
     return 0
   fi
+  need_root
   MFI_WATCH_MARK="pipeline-mfi-watch-$$"
   "${SUDO[@]}" sh -c '
     dev=$1; n=$2; mark=$3
