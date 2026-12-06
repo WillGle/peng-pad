@@ -81,13 +81,23 @@ runs:
   `Unplug and replug the device now (at least 2 times)` → `ret: true`, then the
   device is gone. No iBSS.
 
-Conclusions:
+The operator's observation is decisive: the 15:26 run reached Omarchy Linux
+(USB gadget `05ac:1014`, SSH) with **the same cable and the same laptop USB
+port**. Cable and port are therefore ruled out; do not change them.
 
-- The CLI generation (0.3.16 vs 0.3.20) is **not** the discriminator.
-- The port is **not** the discriminator (this failure is on `1-1`).
-- Remaining variable: the **cable**. Official troubleshooting says the Apple
-  USB-C→Lightning cable often does not come back in download mode after
-  checkm8, which matches every failed attempt here.
+What was different at 15:26:
+
+- `orchard-disklog` was the **0.3.15 build** (SHA-256 `beb8d7a1…d939`).
+  The 19:25 run used the 0.3.20 rebuild (`c4e2a4b1…c272`).
+- The PATCH watcher had the old fixed-time replug guidance. The current
+  watcher waits `PATCH_WAIT_SECONDS` (default 8 s), then asks for **two**
+  replugs about 2 s apart, because gaster itself says “at least 2 times”.
+
+Action taken: the boot route is back on the exact 0.3.20→0.3.15 binary that
+booted at 15:26 (`~/.local/bin/orchard-disklog`, SHA-256 `beb8d7a1…d939`),
+while the install route keeps orchard CLI 0.3.20. The 0.3.20 disklog build is
+kept as `~/.local/bin/orchard-disklog-0.3.20.bin`. This isolates one variable:
+disklog binary + new replug timing, on the same cable and port.
 
 The repo directory was renamed `ipad-jb` → `peng-pad` during the run. The
 running chain kept the old absolute path; its INT trap could not rewrite the
@@ -95,7 +105,10 @@ checkpoint, so the checkpoint was corrected by hand to
 `20-boot failed / interrupted`. **Do not rename the directory while a run is
 active.**
 
-Next attempt: change only the cable. Power off, cold DFU, same command.
+Next attempt: same cable, same port, cold DFU, same command. If PWND appears,
+the 0.3.20 disklog is the regression; if not, the replug timing change is the
+next suspect and the old watcher behaviour must be reconstructed from the
+15:26 logs.
 
 ## Prepared host state
 

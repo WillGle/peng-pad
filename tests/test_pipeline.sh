@@ -538,7 +538,7 @@ run_cmd bash -c '
   patch_watch_line test "USB now: no Apple device"
 ' _ "$ROOT"
 assert_rc "patch watcher prompts once for an absent device" 0
-assert_contains "patch watcher names the single replug" "UNPLUG the cable, then PLUG IT BACK IN ONCE" "$LAST_OUT"
+assert_contains "patch watcher names the single replug" "UNPLUG the cable and plug it back TWICE" "$LAST_OUT"
 [ "$(printf '%s\n' "$LAST_OUT" | grep -c 'UNPLUG the cable')" = 1 ] &&
   ok "patch watcher does not repeat the absent prompt" ||
   not_ok "patch watcher does not repeat the absent prompt" "$LAST_OUT"

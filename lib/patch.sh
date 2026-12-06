@@ -59,17 +59,37 @@ patch_watch_line() {
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_PWNED" = 0 ] &&
          [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_REPLUG_PROMPTED" = 0 ] &&
          [ "$PATCH_FAILED" = 0 ]; then
-        # gaster's own port reset can drop the device for a few hundred ms.
-        # Wait, then ask the kernel, not the log line, before touching the cable.
-        sleep 1
-        if usb_has_product 1227; then
-          notify_info "$scope" "device returned by itself; do not replug"
-        elif usb_has_product 1281; then
-          notify_info "$scope" "device is in Recovery 05ac:1281; do not replug yet"
-        else
-          PATCH_REPLUG_PROMPTED=1
-          notify_action "$scope" "device is absent after 1 s: UNPLUG the cable, then PLUG IT BACK IN ONCE now"
-        fi
+        # gaster resets the port itself after the exploit. The success case
+        # shows the device returning by itself 0.3-6 s later; the old 1 s
+        # check fired during that window and made the operator pull the
+        # cable while the patched BootROM was still re-enumerating.
+        local wait_s=${PATCH_WAIT_SECONDS:-8} ticks state
+        notify_info "$scope" "waiting up to ${wait_s}s for the exploit to re-enumerate; do not touch the cable"
+        ticks=$((wait_s * 2))
+        while [ "$ticks" -gt 0 ]; do
+          sleep 0.5
+          ticks=$((ticks - 1))
+          if usb_has_product 1227; then
+            state=plain
+            declare -F usb_pwnd_state >/dev/null && state=$(usb_pwnd_state)
+            if [ "$state" = pwned ]; then
+              notify_ok "$scope" "pwned DFU reached (PWND); stay connected"
+            else
+              notify_info "$scope" "device returned by itself (DFU without PWND); gaster is still working, do not replug"
+            fi
+            return 0
+          fi
+          if usb_has_product 1281; then
+            notify_info "$scope" "device is in Recovery 05ac:1281; do not replug yet"
+            return 0
+          fi
+          if usb_has_product 1014; then
+            notify_info "$scope" "Orchard Linux gadget is up; do not replug"
+            return 0
+          fi
+        done
+        PATCH_REPLUG_PROMPTED=1
+        notify_action "$scope" "still absent after ${wait_s}s: UNPLUG the cable and plug it back TWICE, about 2 s apart"
       fi
       ;;
 

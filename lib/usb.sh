@@ -31,6 +31,21 @@ usb_has_product() {
   return 1
 }
 
+# usb_pwnd_state : "pwned" when a 1227 device's serial says PWND:[gaster],
+# "plain" when a 1227 device is present without it, "none" otherwise.
+usb_pwnd_state() {
+  local d pid serial
+  while read -r d pid; do
+    [ "$pid" = 1227 ] || continue
+    serial=$(cat "$d/serial" 2>/dev/null || true)
+    case "$serial" in
+      *PWND:*) printf 'pwned\n'; return 0 ;;
+      *) printf 'plain\n'; return 0 ;;
+    esac
+  done < <(usb_apple_devices)
+  printf 'none\n'
+}
+
 # usb_mode_name <product_id> : human-readable mode.
 usb_mode_name() {
   case "$1" in
