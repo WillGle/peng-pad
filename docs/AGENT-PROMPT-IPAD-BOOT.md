@@ -178,6 +178,21 @@ after the countdown, the watcher waits `PATCH_POST_WAIT` (20 s) for the
 re-enumeration, then stops and prints the cold-DFU instruction instead of
 asking for a third replug.
 
+### 20:02 and 20:05 — abort window experiment
+
+`ORCHARD_GASTER_ABORT_MAX=2` (20:02) and `=1` (20:05) both made `SETUP` send
+data (`0 to 2048 bytes went out`), but the iPad then dropped off USB before
+`SPRAY` could start (`Waiting for the USB handle` with no device), and a port
+reset did not bring it back. The source comment explains it: a non-zero abort
+wait lets transfers go out whole and the device leaves DFU within seconds.
+`ORCHARD_GASTER_ABORT_MAX` must stay at the default `0`.
+
+With `0`, `SETUP` sometimes wins with 0 bytes (no pwn) and sometimes with
+576-1728 bytes (the three runs that booted). The difference is a host-side USB
+timing race, not cable/port. The iPad has been in DFU for hours across many
+attempts; charging it from a wall charger before the next attempt is the next
+cheap variable to remove.
+
 The boot route now runs the **verified disklog binary** again
 (`beb8d7a1…d939`, the one that booted at 15:26); the timing build is kept as
 `orchard-disklog-timing-0.3.16.bin` so the countdown comes from the watcher
