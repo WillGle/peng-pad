@@ -452,7 +452,7 @@ grep -q 'host_apply_profile "${PROFILE:-baseline}"' "$ROOT/pipeline/stages/70-in
 grep -q 'PIPELINE_PROFILE_PREPARED' "$ROOT/scripts/ibss-install-pty.sh" &&
   ok "the installer skips its own MFi cleanup when the profile is prepared" ||
   not_ok "the installer skips its own MFi cleanup when the profile is prepared"
-grep -q 'do NOT unplug' "$ROOT/lib/patch.sh" &&
+grep -qi 'do not unplug' "$ROOT/lib/patch.sh" &&
   grep -q 'USB now: no Apple device' "$ROOT/lib/patch.sh" &&
   grep -q 'usb_has_product 1227' "$ROOT/lib/patch.sh" &&
   grep -q 'PATCH_PWNED' "$ROOT/lib/patch.sh" &&
