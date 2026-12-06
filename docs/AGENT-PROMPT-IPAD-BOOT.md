@@ -82,10 +82,16 @@ The successful 15:26 run had gaster `SETUP won after 4651 attempts` with up to
 ## After a host reboot (the rule in `/run` is gone)
 
 ```sh
+sudo mkdir -p /run/udev/rules.d      # the dir is missing after a reboot
 ./scripts/orchard-stable.sh setup usb     # needs sudo, run it in tmux
 ./scripts/orchard-stable.sh doctor        # USB access + usbmuxd = ready
 ./pipeline/run.sh --status                # checkpoint and gates intact
 ```
+
+If `setup usb` fails with `cannot create ... /run/udev/rules.d/...: No such
+file or directory`, the directory does not exist yet; create it first (above).
+The repo copy `scripts/orchard-rule.users` now matches the 0.3.20 rule, so a
+stage-installed rule is accepted by `doctor` too.
 
 ## Hardware attempt
 
