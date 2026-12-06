@@ -15,6 +15,9 @@ install to internal storage.
 - Proven boot config (do not change):
   `orchard-disklog` SHA `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset,
   no `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`.
+- Alternative exploit route: `ORCHARD_BOOT_ROUTE=checkra1n` switches the
+  installer from gaster/iBSS to checkra1n → PongoOS → m1n1. A7 boards have no
+  palera1n route; checkra1n is the other supported one.
 - Run the pipeline inside tmux: stage 10 needs sudo and the countdown needs
   your full attention.
 
