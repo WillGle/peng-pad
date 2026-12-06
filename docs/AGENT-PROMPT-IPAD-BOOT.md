@@ -333,11 +333,11 @@ storms. Everything up to the DFU test is already prepared offline:
 
 ## After the reboot, before any DFU attempt
 
-1. `./scripts/orchard-stable.sh setup usb` — needs sudo once (run it in a
-   tmux window). The 0.3.20 CLI rewrites
-   `/run/udev/rules.d/70-orchard-installer.rules` itself; the doctor said
-   the old rule file is "not this version's", so do not rely on the repo
-   copy `scripts/orchard-rule.users` this time.
+1. ~~`./scripts/orchard-stable.sh setup usb`~~ **Done at 18:02, before the
+   reboot** (the 0.3.20 rule now lives in
+   `/run/udev/rules.d/70-orchard-installer.rules`, doctor: USB access and
+   usbmuxd both `ready`, test chain `PASS=27 WARN=2 FAIL=0`). After the
+   reboot `/run` is wiped, so **this step must be repeated once**.
 2. `./scripts/orchard-stable.sh doctor` — `USB access` and `usbmuxd` must
    both be `ready`.
 3. `./pipeline/run.sh --status` — checkpoint must be intact
