@@ -299,6 +299,15 @@ port `1-2` at 17:00:11, between the 16:53 and 17:03 attempts:
   gave up at 17:23:43. In the 15:26 success the same `-110` appeared once and
   `PWND` followed 0.3 s later.
 
+Update 17:45: the 17:43 attempt ran on a **third** port, `7-1` (bus 7, another
+xHCI controller), after the operator moved the cable. It failed the same way:
+PATCH at 17:43:08, self-recovered 1227, then `-110` config reads and repeated
+descriptor timeouts, no `PWND`. Notably `apple_mfi_fastcharge` never bound in
+this attempt, so the MFi driver is also excluded for this run. The port is
+**not** the discriminator (three ports, one controller difference). Remaining
+variables, in order: the cable, a host reboot to reset xHCI, and battery
+level before entering DFU.
+
 This is a correlation, not a proven cause: the 16:11–16:40 `1-1` attempts did
 not reach `PWND` either, for script reasons. The next hardware attempt should
 change **only** the port (back to the one that enumerates as `1-1`) and look
