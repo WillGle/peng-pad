@@ -1,18 +1,46 @@
-# iPad Air lab
+# Agent instructions for the iPad lab
 
-Start with [the agent handoff](docs/AGENT-PROMPT-IPAD-BOOT.md) for the current
-objective, exact Arch image, and live-state checks. The older runbooks document
-historical experiments. When they disagree, use the current device state, actual
-command line, and timestamped primary logs.
+This directory is the working lab for putting Linux on a first-generation
+iPad Air (`iPad4,1`, board `j71`). Start with the
+[agent handoff](docs/AGENT-PROMPT-IPAD-BOOT.md); it holds the current
+objective, the live-state checks, and the exact next step.
 
-Keep a single active operation on the iPad and preserve logs before any retry.
-Separate a completed stock restore from a verified normal boot, and separate an
-offline image check from a physical-device test. Obtain explicit authorization
-before erasing, flashing, or installing to internal storage.
+## Working rules
 
-Run boot and internal install through the staged chain in
-[pipeline/](pipeline/README.md): one entry point (`pipeline/run.sh` for boot,
-`pipeline/run.sh install` for the gated install), one responsibility per stage,
-one checkpoint in `state/pipeline-state.env`, and read-only debug scripts in
-`debug/`. Do not run `scripts/boot-ipad.sh`, `scripts/wait-and-*`, or the stage
-scripts by hand while the chain exists.
+1. **Read live state before acting.** Run `./pipeline/run.sh --status`,
+   `./debug/state.sh`, and `lsusb -d 05ac:`. Never infer the device state from
+   an old log.
+2. **One operation at a time.** One pipeline run, one cable, one operator.
+   Stop and preserve logs before starting anything else.
+3. **One entry point.** Boot: `./pipeline/run.sh`. Internal install:
+   `ALLOW_INTERNAL=1 ./pipeline/run.sh install`. Do not run
+   `pipeline/stages/*.sh`, `scripts/boot-ipad.sh`, or
+   `scripts/ibss-install-pty.sh` by hand while the chain exists.
+4. **No automatic retries.** A failed stage stops the chain. Power-cycle the
+   iPad, enter a cold DFU, and retry only after changing one variable.
+5. **Ask before destructive actions.** Erasing, wiping, or installing to the
+   iPad needs explicit user approval, `ALLOW_INTERNAL=1`, and a typed `ERASE`.
+6. **Keep secrets out of git and logs.** `secrets/` is ignored. Never print
+   the password or PIN.
+7. **Label hypotheses.** Say which checks ran on the iPad and which ran
+   offline. Link the primary log with a timestamp or line number.
+
+## Layout
+
+```
+pipeline/   staged boot/install chain (the only entry point)
+debug/      read-only diagnostics
+lib/        shared shell helpers (notify, usb, host, patch, image)
+scripts/    operator scripts called by stages, plus rollback helpers
+docs/       current docs (English); docs/history/ = evidence, older language
+state/      checkpoint, host changes, history (not in git)
+logs/       evidence (not in git)
+build/      images (not in git)
+```
+
+## Environment notes
+
+- NixOS host; `/etc` is read-only, so udev rules live in `/run/udev`.
+- `sudo` needs a terminal: run the pipeline in tmux, not from a detached
+  shell.
+- The iPad needs a host for every cold boot (tethered checkm8).
