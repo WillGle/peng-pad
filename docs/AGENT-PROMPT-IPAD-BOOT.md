@@ -14,6 +14,35 @@ official Orchard/Omarchy exploit path, then:
 
 The boot chain must work before any distro work continues.
 
+## PROVEN BOOT CHAIN — 2026-12-06 20:21 +07, do not change
+
+The `mode=disk` boot chain completed on hardware:
+
+- PWND at 20:20:13 (`Now you can boot untrusted images`), iBSS/iBEC/m1n1 sent.
+- `05ac:1014` at 20:20:22, SSH up, root `/dev/nbd0p2`,
+  `systemctl --failed` = 0, `BOOT_OK=1`, stage `30-guest-verify ok`.
+- Run `20261206-152540`; evidence:
+  `2-20-boot-201938.log`, `orchard-20261206-201939.log`,
+  `3-30-guest-verify-202022.log`.
+
+The setup that worked, **keep it exactly**:
+
+1. `orchard-disklog` = verified 0.3.15 build, SHA-256
+   `beb8d7a1c4c3f9d67d89fdbf46b8fd583627db41d5c4f82bcab89ae91e73d939`.
+2. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
+3. No `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`.
+4. Manual countdown: `[0s] UNPLUG NOW`, `[1s] PLUG BACK NOW`,
+   `[6s] UNPLUG AGAIN NOW`, `[7s] PLUG BACK NOW`; then hands off.
+5. This run used USB path `1-2`; the port was not the cause.
+
+Measured detail: `SETUP` won with `0 bytes went out`, so the byte count is not
+a success signal. The decisive action was the second physical replug at
+`[6s]/[7s]`; PWND appeared ~5.5 s after it. Earlier hypotheses (bytes, port,
+abort window, auto port reset) are superseded by this run.
+
+Do not change the watcher timing, the disklog binary, or the abort/env
+settings for the boot route.
+
 ## Live state (read before touching anything)
 
 ```sh
@@ -37,7 +66,7 @@ Facts as of the timestamp above:
   wiped; there is no OS on the iPad.
 - Host: NixOS, kernel 7.3.7, `drivers_autoprobe=1`, `usbmuxd` inactive.
 
-## Where the chain stops
+## Where the chain used to stop (historical)
 
 Every attempt today reached gaster `PATCH` and then failed to reach
 `PWND:[gaster]`. After the exploit the iPad answers its device descriptor but
