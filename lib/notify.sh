@@ -197,16 +197,19 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
 
   # notify_section <title...> : blank line + rule fitted to the terminal width
   notify_section() {
-    local title="$*" width rule
+    local title="$*" width rule fill
     width=$(_notify_width)
     rule=$(( width - 4 - ${#title} ))
     [ "$rule" -lt 4 ] && rule=4
+    printf -v fill '%*s' "$rule" ''
     if _notify_color_enabled; then
-      printf '\n\033[1;35m── %s %s\033[0m\n' "$title" \
-        "$(printf '%*s' "$rule" '' | tr ' ' '─')"
+      # ${fill// /─} edits a character, not a byte, so the box line stays
+      # valid UTF-8 (tr with a multibyte replacement would not).
+      fill=${fill// /─}
+      printf '\n\033[1;35m── %s %s\033[0m\n' "$title" "$fill"
     else
-      printf '\n── %s %s\n' "$title" \
-        "$(printf '%*s' "$rule" '' | tr ' ' '-')"
+      fill=${fill// /-}
+      printf '\n── %s %s\n' "$title" "$fill"
     fi
   }
 fi
