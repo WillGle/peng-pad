@@ -104,6 +104,15 @@ while (( SECONDS < deadline )); do
     last_prod=$prod
   fi
   if [ "$prod" = "1227" ]; then
+    # usbcore can leave the BootROM DFU device unconfigured on this host.
+    # checkra1n then waits on it forever, and after checkm8 the download-mode
+    # device comes back the same way, so the Pongo upload is refused. Keep
+    # selecting configuration 1 for as long as the installer runs.
+    cfglog="$ROOT/logs/usb-dfu-configure-$(date +%Y%m%d-%H%M%S).log"
+    python3 "$ROOT/scripts/usb-dfu-configure.py" --log "$cfglog" >>"$LOG" 2>&1 9>&- &
+    DFU_CONFIGURE_PID=$!
+    trap 'kill "$DFU_CONFIGURE_PID" 2>/dev/null || true' EXIT
+    log "usb-dfu-configure started (pid $DFU_CONFIGURE_PID); log: $cfglog"
     if [ "${PIPELINE_PROFILE_PREPARED:-0}" = "1" ]; then
       log "USB profile already applied by stage 70; skipping pkexec MFi cleanup"
     elif command -v pkexec >/dev/null 2>&1; then
