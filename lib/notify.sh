@@ -98,9 +98,10 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
   }
 
   # Print a message wrapped to <width> with continuation lines aligned under
-  # the message column, one word-separated line per paragraph.
+  # the message column, one word-separated line per paragraph. When $4 names
+  # an SGR prefix, every physical line is coloured with it.
   _notify_body() {
-    local text=$1 width=$2 indent=$3 line word out len
+    local text=$1 width=$2 indent=$3 sgr=${4:-} line word out len
     while IFS= read -r line; do
       [ -n "$line" ] || { printf '\n'; continue; }
       out=""
@@ -109,9 +110,9 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
         if [ "${#word}" -gt "$width" ]; then
           # A single token longer than the width (a path, a URL): hard-split
           # it so the line still fits.
-          [ -n "$out" ] && printf '%s\n' "$out"
+          [ -n "$out" ] && printf '%s%s\033[0m\n' "$sgr" "$out"
           while [ "${#word}" -gt "$width" ]; do
-            printf '%s%s\n' "$indent" "${word:0:width}"
+            printf '%s%s%s\033[0m\n' "$sgr" "$indent" "${word:0:width}"
             word=${word:width}
           done
           out=$indent$word
@@ -125,12 +126,12 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
           out="$out $word"
           len=$(( len + 1 + ${#word} ))
         else
-          printf '%s\n' "$out"
+          printf '%s%s\033[0m\n' "$sgr" "$out"
           out=$indent$word
           len=${#word}
         fi
       done
-      printf '%s\n' "$out"
+      printf '%s%s\033[0m\n' "$sgr" "$out"
     done <<< "$text"
   }
 
@@ -138,23 +139,38 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
     local level=$1
     local scope=$2
     shift 2
-    local icon code msg prefix pad
+    local icon code msg prefix pad sgr
     icon=$(_notify_icon "$level")
     msg=$(_notify_clean "$*")
     # Display width of "HH:MM:SS X LEVEL [scope] " (21 + scope).
     prefix=$((21 + ${#scope}))
+    # Operator actions start a visually separate block: one blank line when
+    # the level changes, and a badge/colour that no other level uses.
+    if [ "$level" = ACTION ] && [ "${_NOTIFY_LAST_LEVEL:-}" != ACTION ]; then
+      printf '\n'
+    fi
+    _NOTIFY_LAST_LEVEL=$level
     if _notify_color_enabled; then
-      code=$(_notify_color "$level")
       # Clear whatever a leaked TUI fragment left on this line (only when
       # printing straight to a terminal; the tee'd log stays CR-free).
       [ -t 1 ] && printf '\r\033[K'
+      if [ "$level" = ACTION ]; then
+        printf '%s \033[1;30;46m▶ ACTION\033[0m \033[1;36m[%s]\033[0m ' \
+          "$(notify_ts)" "$scope"
+        pad=$(printf '%*s' "$prefix" '')
+        _notify_body "$msg" "$(( $(_notify_width) - prefix ))" "$pad" $'\033[1;36m'
+        return
+      fi
+      code=$(_notify_color "$level")
       printf '%s %s%s %-6s\033[0m [%s] ' \
         "$(notify_ts)" "$code" "$icon" "$level" "$scope"
       pad=$(printf '%*s' "$prefix" '')
       _notify_body "$msg" "$(( $(_notify_width) - prefix ))" "$pad"
     else
+      # Plain text (logs): same columns as every other level, with a `!`
+      # gutter and a leading blank line so an ACTION never hides in the log.
       printf '%s %s %-6s [%s] %s\n' \
-        "$(notify_ts)" "$icon" "$level" "$scope" "$msg"
+        "$(notify_ts)" "!" "$level" "$scope" "$msg"
     fi
   }
 
