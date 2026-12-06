@@ -35,9 +35,14 @@ patch_watch_line() {
       PATCH_COUNTDOWN=0
       PATCH_FAILED=0
       notify_action "$scope" "================ PATCH REACHED ================"
-      notify_action "$scope" "HOLD THE CABLE. Do NOT unplug until the countdown prints [0s]"
-      notify_action "$scope" "schedule: [0s] unplug | [1s] plug back | [6s] unplug | [7s] plug back | [10s] hands off"
-      notify_info "$scope" "the countdown starts at the tool's 'Unplug and replug the device now' line"
+      if [ "${PATCH_TIMING:-0 1 6 7}" = auto ]; then
+        notify_action "$scope" "HANDS OFF: Orchard will power-cycle the USB port itself; do NOT unplug"
+        notify_info "$scope" "port resets at ~${ORCHARD_PORT_RESET_SECONDS:-10}s after the drop, then every ~5.5s"
+      else
+        notify_action "$scope" "HOLD THE CABLE. Do NOT unplug until the countdown prints [0s]"
+        notify_action "$scope" "schedule: [0s] unplug | [1s] plug back | [6s] unplug | [7s] plug back | [10s] hands off"
+        notify_info "$scope" "the countdown starts at the tool's 'Unplug and replug the device now' line"
+      fi
       ;;
 
     *"Unplug and replug the device now"*)
@@ -46,6 +51,10 @@ patch_watch_line() {
       # state-driven "wait 8 s then replug" variant did not.
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
         PATCH_COUNTDOWN=1
+        if [ "${PATCH_TIMING:-0 1 6 7}" = auto ]; then
+          notify_action "$scope" "hands off: Orchard power-cycles the port itself (${ORCHARD_PORT_RESET_SECONDS:-10}s after the drop); do NOT unplug"
+          return 0
+        fi
         local -a t=(${PATCH_TIMING:-0 1 6 7})
         local start=${PATCH_START_DELAY:-0} prev=0 off idx=0 end bell=/dev/null
         if ( exec 3>/dev/tty ) 2>/dev/null; then bell=/dev/tty; fi
@@ -98,6 +107,7 @@ patch_watch_line() {
           # seconds, and drop lines written during it arrive late. Give the
           # patched device a grace window before declaring failure.
           local grace=${PATCH_POST_WAIT:-20} gticks state
+          [ "${PATCH_TIMING:-}" = auto ] && grace=$((grace + 15))
           notify_info "$scope" "waiting up to ${grace}s for the device after the countdown"
           gticks=$((grace * 2))
           while [ "$gticks" -gt 0 ]; do

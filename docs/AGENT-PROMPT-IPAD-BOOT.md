@@ -94,8 +94,22 @@ setup (disklog `beb8d7a1`, 0/1/6/7 countdown, abort 0) has not been tried on
 `1-1` yet. The next attempt must move the cable to the port that enumerates
 as `1-1` and verify the path before starting.
 
-The cable itself remains unproven either way, but it is no longer the first
-variable: the success port is.
+The operator reports that `1-1` is physically unavailable (locked), so `1-2`
+must be used. Port is therefore not actionable.
+
+### The plug-time fix: let Orchard do the replug
+
+Orchard already has a virtual replug: it toggles the xHCI port `disable`
+control (`replug.rs`, the rule 70 write permission). Defaults: wait 10 s after
+the drop, port off 0.5 s, wait 5 s, up to 3 times. With
+`ORCHARD_PORT_RESET_SECONDS=1` the resets land at about +1 s, +6.5 s, and
++12 s after the drop - the same shape as the 0/1/6/7 s countdown, but
+electrical, not human-timed.
+
+Run mode for this: `PATCH_TIMING=auto` tells the watcher to keep hands off the
+cable and let Orchard reset the port. This removes the 1-second human action
+that most likely failed in the 20:10 attempt (the device only enumerated
+15-20 s after PATCH).
 
 What was different at 15:26:
 
