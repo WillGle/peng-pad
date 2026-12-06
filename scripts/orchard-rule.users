@@ -1,0 +1,18 @@
+# Orchard: the device's USB stages and m1n1, with their serial consoles, for the logged-in user.
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="1227", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="1281", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="4141", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="4142", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="4142", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="4144", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="4144", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="4145", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="4145", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="4146", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="4146", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="316d", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="316d", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", ATTR{idProduct}=="1014", ATTR{serial}=="*BOARD:*", MODE="0660", GROUP="users", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="1014", ATTRS{serial}=="*BOARD:*", MODE="0660", GROUP="users", TAG+="uaccess"
+# Lets orchard reset the port of a device in DFU that doesn't come back after checkm8.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="05ac", ATTR{idProduct}=="1227", RUN+="/bin/sh -c 'chgrp users /sys%p/port/disable && chmod g+w /sys%p/port/disable'"

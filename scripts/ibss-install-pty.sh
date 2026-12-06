@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Install Omarchy A on iPad Air 1 from a clean DFU, using the proven ibss route.
+#
+# Preconditions:
+#   - /dev/asp0n1 on the iPad has NO partitions (iPadOS GPT already wiped).
+#   - iPad is off/disconnected; you will put it in DFU when prompted.
+#   - Run scripts/preflight-install.sh first.
+#
+# This script is destructive: it writes the internal storage. It asks for ERASE
+# unless ASSUME_YES=1. It does NOT wipe iPadOS by itself; use the safe two-stage
+# runbook in docs/INSTALL-INTERNAL-SAFE.md.
+set -uo pipefail
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+LOG="$ROOT/logs/ibss-install-pty.log"
+PTYLOG=${PTYLOG:-/tmp/opencode/install-pty.log}
+INDEX=${ORCHARD_INDEX:-https://github.com/OrchardLinux/omarchy-a/releases/download/v0.4.8/index.toml}
+ORCHARD_BIN=${ORCHARD_BIN:-$ROOT/scripts/orchard-stable.sh}
+mkdir -p "$ROOT/logs" "$ROOT/state"
+exec 9>"$ROOT/state/ibss-install-pty.lock"
+if ! flock -n 9; then echo "another ibss-install-pty is running" >&2; exit 0; fi
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
+die() { log "ERROR: $*"; exit 1; }
+
+usb_product() {
+  local d p
+  for d in /sys/bus/usb/devices/*; do
+    [ -r "$d/idVendor" ] || continue
+    [ "$(cat "$d/idVendor" 2>/dev/null)" = "05ac" ] || continue
+    p=$(cat "$d/idProduct" 2>/dev/null || true)
+    case "$p" in
+      1227|1281) printf '%s\n' "$p"; return 0 ;;
+    esac
+  done
+  return 0
+}
+
+preflight() {
+  [ -x "$ORCHARD_BIN" ] || die "Orchard wrapper missing: $ORCHARD_BIN"
+  [ -r "$ROOT/secrets/password.txt" ] || die "missing secrets/password.txt"
+  [ -r "$ROOT/secrets/pin.txt" ] || die "missing secrets/pin.txt"
+  grep -qE '^[0-9]{6}$' "$ROOT/secrets/pin.txt" || die "secrets/pin.txt must be 6 digits"
+  command -v script >/dev/null 2>&1 || die "missing script (util-linux)"
+  "$ORCHARD_BIN" doctor 2>&1 | grep -q 'USB access.*ready' \
+    || die "Orchard USB access is not ready; run scripts/setup-udev.sh first"
+}
+
+: >"$LOG"
+log "Omarchy A install — iPad Air 1 (j71)"
+log "index:   $INDEX"
+log "Orchard: $ORCHARD_BIN"
+log "log:     $LOG"
+log "run log: $ROOT/logs/install-pty-<timestamp>.log"
+preflight
+
+cat <<'EOF'
+
+WARNING — this writes the iPad's internal storage and will make iPadOS
+unbootable. The wipe of /dev/asp0n1 must already be done. If it is not,
+stop and use docs/INSTALL-INTERNAL-SAFE.md.
+
+Rollback while Apple signs iPadOS 12.5.8/16H88:
+  ./scripts/idevicerestore-reset.sh
+
+Expected time: 10–20 minutes after DFU. Keep the USB cable connected.
+EOF
+
+if [ "${ASSUME_YES:-0}" != 1 ]; then
+  printf 'Type ERASE to continue: '
+  read -r ans || ans=''
+  [ "$ans" = "ERASE" ] || { echo "cancelled"; exit 2; }
+fi
+
+cat <<'EOF'
+
+DFU sequence for iPad Air 1:
+  1. Hold Power 10–15 s to power off completely.
+  2. Connect the USB data cable directly (no hub).
+  3. Hold Power 3 s.
+  4. Keep holding Power, hold Home 10 s.
+  5. Release Power, keep holding Home 5 s.
+  6. Screen stays black; the host must see 05ac:1227.
+
+Waiting for DFU now...
+EOF
+
+log "waiting for DFU (05ac:1227); do the Power+Home sequence"
+deadline=$((SECONDS + 1800))
+last_prod=""
+while (( SECONDS < deadline )); do
+  prod=$(usb_product)
+  if [ "$prod" != "$last_prod" ]; then
+    case "$prod" in
+      1227) log "DFU detected; starting PTY install" ;;
+      1281) log "Recovery 1281 detected; power-cycle and enter DFU (1227)" ;;
+    esac
+    last_prod=$prod
+  fi
+  if [ "$prod" = "1227" ]; then
+    if [ "${PIPELINE_PROFILE_PREPARED:-0}" = "1" ]; then
+      log "USB profile already applied by stage 70; skipping pkexec MFi cleanup"
+    elif command -v pkexec >/dev/null 2>&1; then
+      log "cleaning MFi/udev (approve the password dialog if one appears)"
+      timeout 10 pkexec sh -c '
+        rmmod apple_mfi_fastcharge 2>/dev/null || true
+        udevadm control --reload 2>/dev/null || true
+        udevadm trigger --subsystem-match=usb 2>/dev/null || true
+      ' >>"$LOG" 2>&1 || log "pkexec/MFi cleanup failed or was skipped; continuing"
+    fi
+    sleep 1
+    runlog="$ROOT/logs/install-pty-$(date +%Y%m%d-%H%M%S).log"
+    # Do not feed Enter into the TUI. Orchard's recovery screen treats Enter as
+    # "start this attempt again"; an automatic CR turns one failure into an
+    # unbounded retry loop. The operator can press Enter manually only when the
+    # visible TUI genuinely asks for it.
+    script -q -e -c "'$ORCHARD_BIN' install '$INDEX' --no-split --yes --ssh --wait 0 --busy-cpu --ibss --password-file '$ROOT/secrets/password.txt' --pin-file '$ROOT/secrets/pin.txt' --log '$runlog'" "$PTYLOG" 9>&-
+    rc=$?
+    log "orchard install exited $rc; run log: $runlog"
+    if [ "$rc" -eq 0 ]; then
+      log "install returned success; boot/login and verify before removing DFU tools"
+    else
+      log "install failed; iPadOS may already be gone. Rollback: ./scripts/idevicerestore-reset.sh"
+    fi
+    exit "$rc"
+  fi
+  if [ "$prod" = "1281" ]; then
+    log "Recovery 1281 detected; power-cycle and enter DFU (1227)"
+  fi
+  sleep 1
+done
+log "timeout: no DFU 05ac:1227 in 30 minutes"
+exit 1

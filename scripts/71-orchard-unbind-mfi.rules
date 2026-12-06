@@ -1,0 +1,1 @@
+SUBSYSTEM=="usb", ACTION=="add", ATTR{idVendor}=="05ac", RUN+="/bin/sh -c 'echo -n $kernel > /sys/bus/usb/drivers/apple-mfi-fastcharge/unbind 2>/dev/null || true'"

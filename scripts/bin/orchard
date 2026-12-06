@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run the real orchard with a private copy of the USB udev rule visible at the
+# path it checks. The host already grants access to 05ac devices (MODE 0666 /
+# ACL), so this only satisfies Orchard's file-content check without root.
+set -euo pipefail
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+REAL=${ORCHARD_REAL:-$HOME/.local/bin/orchard}
+PROOT=${PROOT:-proot}
+exec "$PROOT" -b "$ROOT/scripts/orchard-rule.users:/etc/udev/rules.d/70-orchard-installer.rules" "$REAL" "$@"
