@@ -184,6 +184,12 @@ if ! wait_single_product 1014 "${BOOT_WAIT_SECONDS:-900}" "$SCOPE" "$pid" "$outf
     notify_warn "$SCOPE" "stopping the failed engine; logs and checkpoint are kept"
     engine_stop
   fi
+  # The engine's last lines carry the exploit state and the CLI's replug
+  # timing; show them here so the operator does not have to open the file.
+  if [ -s "$outfile" ]; then
+    notify_info "$SCOPE" "last engine lines:"
+    tail -15 "$outfile" 2>/dev/null | sed 's/^/  /'
+  fi
   exit 1
 fi
 

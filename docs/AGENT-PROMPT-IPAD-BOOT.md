@@ -138,6 +138,25 @@ file or directory`, the directory does not exist yet; create it first (above).
 The repo copy `scripts/orchard-rule.users` now matches the 0.3.20 rule, so a
 stage-installed rule is accepted by `doctor` too.
 
+## Replug timing, printed by the CLI (0.3.16 disklog build)
+
+The boot route's `orchard-disklog` is now built from tools tag `v0.3.16`
+with four changes: `--log`, the run log in `launch --disk`, the `/run` udev
+path, and a replug schedule printed at every post-exploit drop:
+
+```
+replug timing: leave the cable alone while 'USB now:' lists a device
+replug timing: if no Apple device is present 3.0 s after the drop, unplug and replug once
+replug timing: if it is still absent 2.0 s later (~5.0 s after the drop), unplug and replug a second time
+replug timing: after PWND or an iBSS/m1n1 upload starts, stay connected; USB drops are normal
+replug timing: no PWND after the reset window; stop, power off 10-15 s, enter a cold DFU, then retry
+```
+
+The pipeline watcher prints the same timeline at PATCH and only asks for cable
+action after `PATCH_WAIT_SECONDS` (8 s) of confirmed absence. Stage 20 now
+prints the engine's last 15 lines when it fails, so the exploit state and the
+CLI timing appear in the operator's terminal.
+
 ## Hardware attempt
 
 Preconditions: host rebooted (or at least no USB errors pending), one

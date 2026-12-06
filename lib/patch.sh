@@ -33,8 +33,9 @@ patch_watch_line() {
       PATCH_REPLUG_PROMPTED=0
       PATCH_FAILED=0
       notify_action "$scope" "================ PATCH REACHED ================"
-      notify_action "$scope" "do NOT unplug while the device is present; wait for the next ACTION"
-      notify_info "$scope" "only 'USB now: no Apple device' can ask for one replug; pwned/iBSS means stay connected"
+      notify_action "$scope" "timeline: wait 3 s; replug #1 at +3 s; replug #2 at +5 s; stay connected after PWND"
+      notify_action "$scope" "do NOT unplug while a device is listed; drops before PWND are the only reason to replug"
+      notify_info "$scope" "pwned/iBSS drops are expected; the CLI prints the same timing schedule"
       ;;
 
     *"Now you can boot untrusted images."*)
@@ -90,6 +91,12 @@ patch_watch_line() {
         done
         PATCH_REPLUG_PROMPTED=1
         notify_action "$scope" "still absent after ${wait_s}s: UNPLUG the cable and plug it back TWICE, about 2 s apart"
+        # Second reminder with the timing spelled out, only while the device
+        # stays away. The first line keeps the one "UNPLUG the cable" action.
+        sleep 2
+        if ! usb_has_product 1227 && ! usb_has_product 1281 && ! usb_has_product 1014; then
+          notify_action "$scope" "second replug now: PLUG IT BACK IN AGAIN (2nd replug, ~2 s after the first)"
+        fi
       fi
       ;;
 
