@@ -87,6 +87,29 @@ on exit (commit `b0b16fe`). Next attempt: cold DFU, `./debug/dfu.sh` must say
 Never start checkra1n on an unconfigured DFU device: it waits 120 s per
 attempt and never reaches the exploit.
 
+### 02:37 — checkra1n with its built-in Pongo: also fails
+
+To rule out Orchard's Pongo image, checkra1n 0.1337.3 ran once with its own
+Pongo (no `-k`; log `logs/pongo-builtin-20261207-023702.log.pty`). It reached
+`Checkmate!`, download mode and `Booting PongoOS…`, then the iPad came back as
+Recovery `1281` instead of Pongo `4141`. **The checkra1n route is closed**:
+checkm8 works on this A7, the handover to Pongo does not. 0.1337.0's "Fix A7
+on Linux hosts" does not cover this host/flow.
+
+### 02:41 — ibss again: pwn did not take
+
+Cold DFU, configured; the watcher's 0/1/6/7 countdown was followed.
+`SETUP won after 77 attempts, 0 bytes`, `SPRAY`, `PATCH`. At the second unplug
+the iPad came back as Recovery `1281` (`IBFL:1D`, iBoot 1704.10) and stayed
+there through three port resets (the first at 12.1 s, on time). The run ended
+with `gaster: tool interrupted by signal 2` at 33 s. The port reset itself was
+healthy this time; the BootROM was already booting iBoot, so there was no
+PWND state to keep.
+
+Host uptime at this point: booted 19:15, so 7+ h and dozens of port resets
+since the 20:21 success. The documented untried variable is a host reboot
+(fresh xHCI state).
+
 ## Live state (read before touching anything)
 
 ```sh
@@ -102,10 +125,11 @@ journalctl -k --since '-15 min' | grep -E 'usb [0-9]-[0-9.]+|PWND'
 
 Facts as of the timestamp above:
 
-- The iPad is in **Recovery `05ac:1281`** after the 01:55 checkra1n run; it
+- The iPad is in **Recovery `05ac:1281`** after the 02:41 ibss attempt; it
   must be powered off and put into a cold DFU before the next attempt.
 - No pipeline, installer, or Orchard process is running. Pipeline lock is FREE.
-- Checkpoint: `70-install` `failed` / `exit 8`.
+- Checkpoint: `70-install` `failed` / `exit 8`. The host has not been rebooted
+  since 19:15; a reboot before the next attempt is the next variable.
 - Gates intact: `BOOT_OK WIPE_OK POWEROFF_OK DFU2_OK`. Internal storage is
   wiped; there is no OS on the iPad.
 - Host: NixOS, kernel 7.3.7, `drivers_autoprobe=1`, `usbmuxd` inactive.
