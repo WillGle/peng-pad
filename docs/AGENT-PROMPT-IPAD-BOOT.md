@@ -315,6 +315,42 @@ for `PWND:[gaster]` in the kernel log. If `1-1` reaches `PWND` again, record
 the physical port and keep it; if it does not, the port is not the
 discriminator and the next variable is the cable.
 
+# Post-reboot DFU test runbook — 2026-12-06 18:05 (orchard upgraded)
+
+The host will be rebooted to reset xHCI after multiple DFU enumeration
+storms. Everything up to the DFU test is already prepared offline:
+
+- **orchard CLI upgraded 0.3.16 → 0.3.20** (newest released tools build,
+  `orchard-linux-x86_64` SHA-256 `4b9b8692…a329` verified against the
+  release `SHA256SUMS`). The old binary is kept as
+  `~/.local/bin/orchard-0.3.16.prev`; `orchard-stable.sh` re-patches the
+  udev path automatically (already done: `orchard-patched` is 0.3.20).
+- `orchard-disklog` (the disk-boot recovery payload) is still 0.3.15; the
+  boot route keeps it for now so the install and boot routes stay on
+  separate binaries.
+- Stage 70's `ibss-install-pty.sh` uses `orchard-stable.sh install`, so the
+  install route runs the new CLI automatically.
+
+## After the reboot, before any DFU attempt
+
+1. `./scripts/orchard-stable.sh setup usb` — needs sudo once (run it in a
+   tmux window). The 0.3.20 CLI rewrites
+   `/run/udev/rules.d/70-orchard-installer.rules` itself; the doctor said
+   the old rule file is "not this version's", so do not rely on the repo
+   copy `scripts/orchard-rule.users` this time.
+2. `./scripts/orchard-stable.sh doctor` — `USB access` and `usbmuxd` must
+   both be `ready`.
+3. `./pipeline/run.sh --status` — checkpoint must be intact
+   (`BOOT_OK WIPE_OK POWEROFF_OK DFU2_OK`), lock FREE.
+
+## The changed variables for the next attempt
+
+Attempt 1 keeps the current cable and changes only the CLI (0.3.16 →
+0.3.20). If PATCH still fails to reach `PWND`, attempt 2 changes only the
+cable (official troubleshooting: the Apple USB-C→Lightning cable often
+does not come back after checkm8 — exactly the observed failure).
+Battery: charge from a wall charger before the attempt if it is low.
+
 ## Replug timing and the 1014 gadget — read this before any retry
 
 The 7.3.7 kernel correlation was a **false lead**. `-110` is transient and
