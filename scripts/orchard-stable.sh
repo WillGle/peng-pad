@@ -15,12 +15,25 @@ fi
 RAM_KNOWN="$HOME/.cache/orchard/private/ram-ssh/network_known_hosts"
 LIB=/nix/store/qfqamgswkdrm9klxw335dwcazlc5r2v9-libusb-1.0.29/lib
 export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-# Protect the laptop's xHCI port: Orchard's replug monitor power-cycles the
-# port up to 3 times per failed attempt (ORCHARD_PORT_RESET_SECONDS, default
-# 10 s). The operator replug is what produces PWND here, so the electrical
-# resets are off by default. Set ORCHARD_PORT_RESET_SECONDS=10 to restore
-# the old behaviour.
-export ORCHARD_PORT_RESET_SECONDS=${ORCHARD_PORT_RESET_SECONDS:-0}
+# Official recovery when the device does not come back after the exploit:
+# orchard switches the USB port off and on again, 10 s after the drop
+# (docs/tools install.md, "When the device doesn't come back"). Keep the
+# upstream default; 0 disables the reset and is only for port protection.
+# export ORCHARD_PORT_RESET_SECONDS=0 to disable it explicitly.
+
+# doctor/setup list host tools, including Podman, which only building uses.
+# This host builds nothing through Podman, so those two commands run a
+# 0.3.15 build with the Podman row removed: OrchardLinux/tools 2cc109f plus
+# patches/orchard-nopodman-0.3.15.patch (sha256 faf70d05…). launch/install
+# keep the frozen orchard-disklog (beb8d7a1…) untouched.
+PODMANLESS=${ORCHARD_PODMANLESS:-$HOME/.local/bin/orchard-nopodman}
+case "${1:-}" in
+  doctor|setup)
+    if [ -x "$PODMANLESS" ]; then
+      exec "$PODMANLESS" "$@"
+    fi
+    ;;
+esac
 
 ensure_patched() {
   [ -x "$ORIG" ] || { echo "orchard not found at $ORIG" >&2; exit 1; }
