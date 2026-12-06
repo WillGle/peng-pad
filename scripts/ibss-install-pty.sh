@@ -16,6 +16,12 @@ LOG="$ROOT/logs/ibss-install-pty.log"
 PTYLOG=${PTYLOG:-/tmp/opencode/install-pty.log}
 INDEX=${ORCHARD_INDEX:-https://github.com/OrchardLinux/omarchy-a/releases/download/v0.4.8/index.toml}
 ORCHARD_BIN=${ORCHARD_BIN:-$ROOT/scripts/orchard-stable.sh}
+# The install route must use the same exploit binary that produced PWND in
+# the proven boot (0.3.15 disklog). 0.3.20 did not reach PWND on this iPad.
+if [ -z "${ORCHARD_PATCHED:-}" ] && [ -x "$HOME/.local/bin/orchard-disklog" ]; then
+  ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog
+  export ORCHARD_PATCHED
+fi
 mkdir -p "$ROOT/logs" "$ROOT/state"
 exec 9>"$ROOT/state/ibss-install-pty.lock"
 if ! flock -n 9; then echo "another ibss-install-pty is running" >&2; exit 0; fi

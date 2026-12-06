@@ -29,11 +29,15 @@ The setup that worked, **keep it exactly**:
 
 1. `orchard-disklog` = verified 0.3.15 build, SHA-256
    `beb8d7a1c4c3f9d67d89fdbf46b8fd583627db41d5c4f82bcab89ae91e73d939`.
-2. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
-3. No `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`.
-4. Manual countdown: `[0s] UNPLUG NOW`, `[1s] PLUG BACK NOW`,
+2. The **install route uses the same binary**: `ibss-install-pty.sh` now
+   exports `ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog` when it is not
+   already set. The 20:30 install failed with `orchard-patched` 0.3.20
+   (SETUP won in 1 attempt, no PWND); the 20:21 boot used 0.3.15.
+3. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
+4. No `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`.
+5. Manual countdown: `[0s] UNPLUG NOW`, `[1s] PLUG BACK NOW`,
    `[6s] UNPLUG AGAIN NOW`, `[7s] PLUG BACK NOW`; then hands off.
-5. This run used USB path `1-2`; the port was not the cause.
+6. This run used USB path `1-2`; the port was not the cause.
 
 Measured detail: `SETUP` won with `0 bytes went out`, so the byte count is not
 a success signal. The decisive action was the second physical replug at
