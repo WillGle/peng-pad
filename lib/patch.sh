@@ -35,8 +35,9 @@ patch_watch_line() {
       PATCH_COUNTDOWN=0
       PATCH_FAILED=0
       notify_action "$scope" "================ PATCH REACHED ================"
-      notify_action "$scope" "prepare the cable; the replug countdown starts at the tool's 'Unplug and replug' line"
-      notify_info "$scope" "do not unplug on 'Stage: PATCH' alone; wait for the countdown"
+      notify_action "$scope" "HOLD THE CABLE. Do NOT unplug until the countdown prints [0s]"
+      notify_action "$scope" "schedule: [0s] unplug | [1s] plug back | [6s] unplug | [7s] plug back | [10s] hands off"
+      notify_info "$scope" "the countdown starts at the tool's 'Unplug and replug the device now' line"
       ;;
 
     *"Unplug and replug the device now"*)
@@ -45,18 +46,29 @@ patch_watch_line() {
       # state-driven "wait 8 s then replug" variant did not.
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
         PATCH_COUNTDOWN=1
-        notify_action "$scope" "PATCH: prepare the cable now; the replug line follows"
-        notify_warn "$scope" "[0s] unplug"
-        sleep 1
-        notify_warn "$scope" "[1s] plug back in"
+        local -a t=(${PATCH_TIMING:-0 1 6 7})
+        local start=${PATCH_START_DELAY:-0} prev=0 off idx=0 end bell=/dev/null
+        if ( exec 3>/dev/tty ) 2>/dev/null; then bell=/dev/tty; fi
+        exec 3>&- 2>/dev/null || true
+        end=$(( ${t[${#t[@]}-1]} + 3 ))
+        notify_action "$scope" "COUNTDOWN STARTS NOW: get the cable in hand"
+        [ "$start" -gt 0 ] && sleep "$start"
+        for off in "${t[@]}"; do
+          idx=$((idx + 1))
+          [ "$off" -gt "$prev" ] && sleep $((off - prev))
+          prev=$off
+          printf '\a' >"$bell" 2>/dev/null || true
+          case "$idx" in
+            1) notify_action "$scope" "[${off}s] NOW: UNPLUG the cable (plug back in at [${t[1]}s])" ;;
+            2) notify_action "$scope" "[${off}s] NOW: PLUG IT BACK IN (hold; next unplug at [${t[2]}s])" ;;
+            3) notify_action "$scope" "[${off}s] NOW: UNPLUG AGAIN (plug back in at [${t[3]}s])" ;;
+            4) notify_action "$scope" "[${off}s] NOW: PLUG IT BACK IN and leave it; wait for PWND" ;;
+            *) notify_action "$scope" "[${off}s] NOW: step $idx" ;;
+          esac
+          [ "$idx" -eq 2 ] && notify_info "$scope" "hold the cable; next: unplug again at [${t[2]}s]" || true
+        done
         sleep 3
-        notify_info "$scope" "[4s] waiting for the device"
-        sleep 2
-        notify_warn "$scope" "[6s] unplug again"
-        sleep 1
-        notify_warn "$scope" "[7s] plug back in"
-        sleep 3
-        notify_info "$scope" "[10s] done; let the device return to DFU"
+        notify_info "$scope" "[${end}s] DONE: do not touch the cable; PWND should follow within 120 s"
       fi
       ;;
 

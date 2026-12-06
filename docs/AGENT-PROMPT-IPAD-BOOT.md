@@ -158,10 +158,26 @@ countdown itself, triggered by the tool's `Unplug and replug the device now`
 line, and stops with a cold-DFU instruction if the device is still absent
 after `[10s]`.
 
-The pipeline watcher prints the same timeline at PATCH and only asks for cable
-action after `PATCH_WAIT_SECONDS` (8 s) of confirmed absence. Stage 20 now
-prints the engine's last 15 lines when it fails, so the exploit state and the
-CLI timing appear in the operator's terminal.
+The pipeline watcher prints the same schedule and rings the terminal bell at
+each step. The operator should hold the cable when `PATCH REACHED` appears;
+the countdown starts only at the tool's `Unplug and replug the device now`
+line:
+
+| Step | Action | Why |
+| --- | --- | --- |
+| before | hold the cable, do not unplug | pulling on `Stage: PATCH` alone restarted gaster in the 16:32 attempt |
+| `[0s]` | unplug | first cycle |
+| `[1s]` | plug back in | close the first cycle |
+| `[6s]` | unplug again | second cycle, this is the one that produced PWND at 15:26 |
+| `[7s]` | plug back in | leave it connected |
+| `[10s]` | hands off, wait for PWND | gaster has up to 120 s |
+
+`PATCH_TIMING` overrides the offsets (default `0 1 6 7`) and
+`PATCH_START_DELAY` adds a pre-roll if needed. If the device is still absent
+after the countdown, the watcher stops and prints the cold-DFU instruction
+instead of asking for a third replug. Stage 20 prints the engine's last 15
+lines when it fails, so the exploit state and the CLI timing appear in the
+operator's terminal.
 
 ## Hardware attempt
 
