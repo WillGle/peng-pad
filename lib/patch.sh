@@ -34,14 +34,11 @@ patch_watch_line() {
       PATCH_REPLUG_PROMPTED=0
       PATCH_COUNTDOWN=0
       PATCH_FAILED=0
-      notify_action "$scope" "================ PATCH REACHED ================"
+      notify_step "$scope" "Stage: PATCH reached; gaster is working"
       if [ "${PATCH_TIMING:-0 1 6 7}" = auto ]; then
-        notify_action "$scope" "HANDS OFF: Orchard will power-cycle the USB port itself; do NOT unplug"
-        notify_info "$scope" "port resets at ~${ORCHARD_PORT_RESET_SECONDS:-10}s after the drop, then every ~5.5s"
+        notify_info "$scope" "hands off: Orchard power-cycles the port itself; do NOT unplug"
       else
-        notify_action "$scope" "HOLD THE CABLE. Do NOT unplug until the countdown prints [0s]"
-        notify_action "$scope" "schedule: [0s] unplug | [1s] plug back | [6s] unplug | [7s] plug back | [10s] hands off"
-        notify_info "$scope" "the countdown starts at the tool's 'Unplug and replug the device now' line"
+        notify_info "$scope" "hold the cable; countdown: [0s] unplug, [1s] plug, [6s] unplug, [7s] plug"
       fi
       ;;
 
@@ -52,7 +49,7 @@ patch_watch_line() {
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
         PATCH_COUNTDOWN=1
         if [ "${PATCH_TIMING:-0 1 6 7}" = auto ]; then
-          notify_action "$scope" "hands off: Orchard power-cycles the port itself (${ORCHARD_PORT_RESET_SECONDS:-10}s after the drop); do NOT unplug"
+          notify_info "$scope" "hands off: Orchard power-cycles the port itself; do NOT unplug"
           return 0
         fi
         local -a t=(${PATCH_TIMING:-0 1 6 7})
@@ -60,7 +57,7 @@ patch_watch_line() {
         if ( exec 3>/dev/tty ) 2>/dev/null; then bell=/dev/tty; fi
         exec 3>&- 2>/dev/null || true
         end=$(( ${t[${#t[@]}-1]} + 3 ))
-        notify_action "$scope" "COUNTDOWN STARTS NOW: get the cable in hand"
+        notify_warn "$scope" "countdown starts now; get the cable"
         [ "$start" -gt 0 ] && sleep "$start"
         for off in "${t[@]}"; do
           idx=$((idx + 1))
@@ -68,13 +65,13 @@ patch_watch_line() {
           prev=$off
           printf '\a' >"$bell" 2>/dev/null || true
           case "$idx" in
-            1) notify_action "$scope" "[${off}s] NOW: UNPLUG the cable (plug back in at [${t[1]}s])" ;;
-            2) notify_action "$scope" "[${off}s] NOW: PLUG IT BACK IN (hold; next unplug at [${t[2]}s])" ;;
-            3) notify_action "$scope" "[${off}s] NOW: UNPLUG AGAIN (plug back in at [${t[3]}s])" ;;
-            4) notify_action "$scope" "[${off}s] NOW: PLUG IT BACK IN and leave it; wait for PWND" ;;
+            1) notify_action "$scope" "[${off}s] UNPLUG NOW" ;;
+            2) notify_action "$scope" "[${off}s] PLUG BACK NOW" ;;
+            3) notify_action "$scope" "[${off}s] UNPLUG AGAIN NOW" ;;
+            4) notify_action "$scope" "[${off}s] PLUG BACK NOW (then hands off)" ;;
             *) notify_action "$scope" "[${off}s] NOW: step $idx" ;;
           esac
-          [ "$idx" -eq 2 ] && notify_info "$scope" "hold the cable; next: unplug again at [${t[2]}s]" || true
+          [ "$idx" -eq 2 ] && notify_info "$scope" "next unplug at [${t[2]}s]" || true
         done
         sleep 3
         notify_info "$scope" "[${end}s] DONE: do not touch the cable; PWND should follow within 120 s"
