@@ -1,6 +1,6 @@
 # Agent handoff — iPad Air 1 boot chain
 
-Last updated: **2026-12-06 18:30 +07**.
+Last updated: **2026-12-07 02:10 +07**.
 
 ## Objective
 
@@ -56,6 +56,37 @@ abort window, auto port reset) are superseded by this run.
 Do not change the watcher timing, the disklog binary, or the abort/env
 settings for the boot route.
 
+## 2026-12-07 — checkra1n route and the unconfigured DFU device
+
+The gaster/ibss route kept failing at PATCH (`SETUP won … 0 bytes`, then
+`-110` configuration-descriptor timeouts). The install route can use
+`ORCHARD_BOOT_ROUTE=checkra1n` instead (checkra1n → PongoOS → m1n1); A7 has
+no palera1n route.
+
+At 01:55 the iPad was in a cold DFU that enumerated as `05ac:1227` with an
+**empty `bConfigurationValue`** and no driver. checkra1n cannot open that
+state, so every 120 s attempt ended with "Waiting for DFU mode devices".
+`./debug/dfu.sh` now reports this and asks for a power cycle (commit
+`c104883`).
+
+At 01:59:51 selecting configuration 1 through usbfs
+(`USBDEVFS_SETCONFIGURATION`; no root needed, the Orchard udev rule gives the
+logged-in user the node) made checkra1n start at once:
+
+- 02:00:02 checkm8 → `Checkmate!`, download mode, `Booting PongoOS…`, exit 0.
+- The download-mode device (`YOLO:checkra1n`) came back **unconfigured too**,
+  so the Pongo upload was refused and the iPad re-appeared as Recovery
+  `1281`; Orchard reported `Pongo did not appear on USB` at 02:02:07.
+
+`scripts/usb-dfu-configure.py` does that configuration for every `1227` that
+appears; `scripts/ibss-install-pty.sh` starts it before Orchard and stops it
+on exit (commit `b0b16fe`). Next attempt: cold DFU, `./debug/dfu.sh` must say
+`DFU configured: bConfigurationValue=1`, then run checkra1n and watch for
+`05ac:4141` (Pongo) instead of `1281`.
+
+Never start checkra1n on an unconfigured DFU device: it waits 120 s per
+attempt and never reaches the exploit.
+
 ## Live state (read before touching anything)
 
 ```sh
@@ -71,10 +102,10 @@ journalctl -k --since '-15 min' | grep -E 'usb [0-9]-[0-9.]+|PWND'
 
 Facts as of the timestamp above:
 
-- No iPad is connected (no `05ac:*` on USB).
+- The iPad is in **Recovery `05ac:1281`** after the 01:55 checkra1n run; it
+  must be powered off and put into a cold DFU before the next attempt.
 - No pipeline, installer, or Orchard process is running. Pipeline lock is FREE.
-- Checkpoint: `20-boot` `failed` / `interrupted` (last install attempt was
-  `70-install` `failed` / `exit 8` at 17:23).
+- Checkpoint: `70-install` `failed` / `exit 8`.
 - Gates intact: `BOOT_OK WIPE_OK POWEROFF_OK DFU2_OK`. Internal storage is
   wiped; there is no OS on the iPad.
 - Host: NixOS, kernel 7.3.7, `drivers_autoprobe=1`, `usbmuxd` inactive.
@@ -203,8 +234,8 @@ sudo mkdir -p /run/udev/rules.d      # the dir is missing after a reboot
 
 If `setup usb` fails with `cannot create ... /run/udev/rules.d/...: No such
 file or directory`, the directory does not exist yet; create it first (above).
-The repo copy `scripts/orchard-rule.users` now matches the 0.3.20 rule, so a
-stage-installed rule is accepted by `doctor` too.
+The repo copy `scripts/orchard-rule.users` now matches the **0.3.15** rule
+(the binary every route uses), so doctor accepts the rule either way.
 
 ## Replug timing, printed by the CLI (0.3.16 disklog build)
 
@@ -242,9 +273,8 @@ line:
 
 `PATCH_TIMING` overrides the offsets (default `0 1 6 7`) and
 `PATCH_START_DELAY` adds a pre-roll if needed. If the device is still absent
-after the countdown, the watcher waits `PATCH_POST_WAIT` (20 s) for the
-re-enumeration, then stops and prints the cold-DFU instruction instead of
-asking for a third replug.
+after the countdown, the watcher waits `PATCH_POST_WAIT` (150 s) for
+gaster/Orchard's own retry and only fails on the tool's failure lines.
 
 ### 20:02 and 20:05 — abort window experiment
 

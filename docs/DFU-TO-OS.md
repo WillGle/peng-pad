@@ -32,11 +32,17 @@ install to internal storage.
 Check, from the repo:
 
 ```sh
-./debug/dfu.sh        # exactly one 05ac:1227, node writable
+./debug/dfu.sh        # exactly one 05ac:1227, node writable, DFU configured
 ```
 
 If it reports `1281` (Recovery), the iPad is not off: power off and redo the
 sequence from a cold state. A `1281` device cannot start checkm8.
+
+`DFU is enumerated but unconfigured (no bConfigurationValue)` is a broken DFU
+session: gaster fails it with `-110` reads and checkra1n waits forever. Power
+off 10–15 s and enter DFU again. While an installer runs,
+`scripts/usb-dfu-configure.py` keeps configuration 1 selected on every `1227`
+that appears, so checkra1n and its Pongo upload can open the device.
 
 ## 2. DFU → PWND (the exploit)
 
@@ -72,9 +78,18 @@ gaster's `Unplug and replug the device now` line:
 PWND appeared ~5.5 s after the second replug in the proven run. Stay
 connected: the USB device may drop and return during iBSS.
 
-If the device stays away after the countdown, the watcher waits 20 s and then
-stops with a cold-DFU instruction. Do not press Enter at an Orchard recovery
-prompt; press Ctrl-C, power off, and start again from a cold DFU.
+If the device stays away after the countdown, the watcher waits 150 s for
+gaster/Orchard's own retry and only stops on the tool's failure lines. Do not
+press Enter at an Orchard recovery prompt; press Ctrl-C, power off, and start
+again from a cold DFU.
+
+### The checkra1n route (no countdown)
+
+`ORCHARD_BOOT_ROUTE=checkra1n` runs checkra1n → PongoOS → m1n1 instead. Do not
+touch the cable: Orchard powers the port off and on when the device drops.
+Evidence of progress: checkra1n says `Checkmate!`, then the device must appear
+as `05ac:4141` (Pongo). A `1281` in between means the Pongo upload was refused;
+keep the logs and cold-boot again.
 
 ## 3. PWND → Linux
 
@@ -118,9 +133,11 @@ Stage 40 asks you to type `ERASE`; stage 70 does not ask again.
 | Symptom | Meaning | Action |
 | --- | --- | --- |
 | No `1227` in DFU | iPad is off, in Recovery, or cable/port dead | Power off, redo DFU |
+| `1227` with empty `bConfigurationValue` | DFU session is unconfigured; the exploit cannot open it | Power off 10–15 s, cold DFU; `usb-dfu-configure.py` fixes it during a run |
 | PATCH reached, no PWND | Exploit incomplete; device may answer `1227` but fail config reads (`-110`) | Keep logs, power off, cold DFU, retry |
 | Device returns as `1227` without `PWND` | Patch did not land; USB stack may be hung | Same as above |
 | `1281` after the attempt | iPad fell back to Recovery | Power off, cold DFU |
+| `Pongo did not appear on USB` | checkra1n uploaded Pongo but the device came back unconfigured/Recovery | Keep logs; cold DFU and rerun the checkra1n route |
 | `05ac:12ab` | iOS/restore environment (should not happen on peng-pad) | Power off, DFU |
 | Installer exits non-zero | Stage 70 fails, no retry | Preserve logs, cold DFU, rerun `install --from 70-install` |
 
