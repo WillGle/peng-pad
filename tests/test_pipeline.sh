@@ -315,7 +315,8 @@ assert_rc "stage 70 stops before the installer" 1
 # be in DFU during an offline test, the stage must still stop at typed ERASE.
 if [[ "$LAST_OUT" == *"expected exactly one 05ac:1227"* ||
       "$LAST_OUT" == *"typed ERASE confirmation"* ||
-      "$LAST_OUT" == *"05ac:1014 is present"* ]]; then
+      "$LAST_OUT" == *"05ac:1014 is present"* ||
+      "$LAST_OUT" == *"Orchard USB access is not ready"* ]]; then
   ok "stage 70 refuses to run the installer without an operator"
 else
   not_ok "stage 70 refuses to run the installer without an operator" "$LAST_OUT"
