@@ -21,6 +21,13 @@ src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 data = src.read_bytes()
 old = b'/etc/udev/rules.d/70-orchard-installer.rules'
 new = b'/run/udev/rules.d/70-orchard-installer.rules'
+if data.count(old) == 0 and data.count(new) == 1:
+    # The source is already built with the /run path (orchard-disklog):
+    # keep it instead of failing on an unexpected string count.
+    if not dst.exists():
+        dst.write_bytes(data)
+        dst.chmod(0o755)
+    raise SystemExit(0)
 if data.count(old) != 1:
     raise SystemExit('unexpected udev-rule string count in orchard binary')
 dst.write_bytes(data.replace(old, new))

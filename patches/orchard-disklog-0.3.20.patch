@@ -1,0 +1,56 @@
+diff --git a/crates/cli/src/args.rs b/crates/cli/src/args.rs
+index 1eae554..9bf825b 100644
+--- a/crates/cli/src/args.rs
++++ b/crates/cli/src/args.rs
+@@ -33,6 +33,9 @@ pub struct Global {
+     /// Cache directory; defaults to the platform's cache directory
+     #[arg(long, global = true, env = "ORCHARD_CACHE")]
+     pub cache: Option<std::path::PathBuf>,
++    /// Run log file (default: logs/<date>-<time>-NAME.log in the cache)
++    #[arg(long, global = true)]
++    pub log: Option<std::path::PathBuf>,
+     #[command(flatten)]
+     pub device: DeviceArgs,
+ }
+diff --git a/crates/cli/src/commands/disk_launch.rs b/crates/cli/src/commands/disk_launch.rs
+index ff9c860..d7c46dc 100644
+--- a/crates/cli/src/commands/disk_launch.rs
++++ b/crates/cli/src/commands/disk_launch.rs
+@@ -107,6 +107,16 @@ extern "C" fn on_interrupt(_: libc::c_int) {
+ }
+ 
+ fn run(global: &Global, args: &LaunchArgs, file: Option<&Path>) -> Result<Output> {
++    // The run log: what is said here and what the tools print, in one file.
++    // `launch --disk` needs it for the PATCH/replug watcher (the gaster lines
++    // go to stderr, and the port-reset monitor starts only with a run log).
++    let started = match global.log.as_deref() {
++        Some(path) => orchard_cache::runlog::start_at(path, &super::run_title()),
++        None => orchard_cache::runlog::start("disk", &super::run_title()),
++    };
++    if started.is_some() {
++        orchard_cache::runlog::capture_stderr(true);
++    }
+     let say = |message: &str| output::progress(global, message);
+     let event = |value: serde_json::Value| {
+         if global.json {
+diff --git a/crates/runtime/src/usb_access.rs b/crates/runtime/src/usb_access.rs
+index 9d9d3a3..1568304 100644
+--- a/crates/runtime/src/usb_access.rs
++++ b/crates/runtime/src/usb_access.rs
+@@ -14,7 +14,7 @@ use orchard_cache::{Code, Error, Result};
+ use std::path::Path;
+ use std::process::Command;
+ 
+-pub const RULES: &str = "/etc/udev/rules.d/70-orchard-installer.rules";
++pub const RULES: &str = "/run/udev/rules.d/70-orchard-installer.rules";
+ const APPLE: u16 = 0x05ac;
+ /// DFU, recovery, Pongo, and Orchard's systems: recovery, RAM, installed,
+ /// install.
+@@ -222,6 +222,6 @@ mod tests {
+         assert!(!r.contains("SUBSYSTEM==\"tty\", ATTRS{idVendor}==\"05ac\", ATTRS{idProduct}==\"1227\""));
+         assert!(rules("evil\"; rm").is_err());
+         assert!(!cfg!(target_os = "macos") || !needed(), "never needed on macOS");
+-        assert!(script(Path::new("/tmp/x.rules")).starts_with("install -m 0644 '/tmp/x.rules' '/etc/udev/rules.d/70-orchard-installer.rules'"));
++        assert!(script(Path::new("/tmp/x.rules")).starts_with("install -m 0644 '/tmp/x.rules' '/run/udev/rules.d/70-orchard-installer.rules'"));
+     }
+ }

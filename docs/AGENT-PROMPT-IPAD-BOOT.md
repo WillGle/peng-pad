@@ -327,7 +327,20 @@ storms. Everything up to the DFU test is already prepared offline:
   udev path automatically (already done: `orchard-patched` is 0.3.20).
 - `orchard-disklog` (the disk-boot recovery payload) is still 0.3.15; the
   boot route keeps it for now so the install and boot routes stay on
-  separate binaries.
+  separate binaries.- `orchard-disklog` upgraded to a **0.3.20 build** at 18:20, so both routes
+  now run the same exploit generation:
+  - source: `OrchardLinux/tools` tag `v0.3.20` (`e19b006e34af`);
+  - patch: `patches/orchard-disklog-0.3.20.patch` — restores the global
+    `--log` flag (the boot engine needs a known path to tail), starts the
+    run log in `launch --disk` with `capture_stderr(true)` (the 0.3.16 bug
+    documented in `docs/DISK-LAUNCH-LOG-FIX.md`), and moves the udev rule
+    to `/run` for NixOS;
+  - binary: `~/.local/bin/orchard-disklog`, SHA-256
+    `c4e2a4b1b622e7ef27d70918f78f3eeb4bd89554cba8148aa01fd2bee48fc272`;
+  - rollback: `~/.local/bin/orchard-disklog-0.3.16.prev`.
+  Smoke-tested offline: `launch --disk <v3 image> --list --log` prints the
+  entry and writes the run log; the wrapper no longer re-patches a binary
+  that already has the `/run` path.
 - Stage 70's `ibss-install-pty.sh` uses `orchard-stable.sh install`, so the
   install route runs the new CLI automatically.
 

@@ -16,7 +16,12 @@
 # NOTIFY_COLOR=always when its own stdout is a terminal, so stage logs printed
 # through tee also get the visual level/icon; messages stay plain text.
 #
-# Section: blank line, then a rule with the title.
+# Section: blank line, then a rule fitted to the width.
+#
+# Width: NOTIFY_WIDTH, else COLUMNS, else the terminal's columns, else 100.
+# Long messages wrap under the message column on a terminal; plain (piped or
+# redirected) output keeps exactly one event per line so logs stay grep-able.
+# CR, tabs and leaked CSI sequences from a child TUI are stripped.
 #
 # Source this file; do not execute it. It must not change the caller's shell
 # options, working directory or variables other than NOTIFY_LIB_LOADED.
@@ -65,19 +70,91 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
     esac
   }
 
+  # Width used for wrapping: NOTIFY_WIDTH, then COLUMNS, then the terminal.
+  # Wrapping only happens in colour mode (a terminal); plain log files keep
+  # one event per line so grep and diffs stay exact.
+  _notify_width() {
+    local w=${NOTIFY_WIDTH:-}
+    if [ -z "$w" ]; then
+      w=${COLUMNS:-}
+      [ -n "$w" ] || w=$(tput cols 2>/dev/null || true)
+    fi
+    case "$w" in ''|*[!0-9]*) w=100 ;; esac
+    [ "$w" -lt 40 ] && w=40
+    printf '%s' "$w"
+  }
+
+  # Strip CR, tabs and stray escape sequences a child TUI may have left in a
+  # line before it reaches notify.
+  _notify_clean() {
+    local text=$1
+    case "$text" in
+      *$'\r'*|*$'\t'*|*$'\033'*)
+        printf '%s' "$text" | tr -d '\r' | tr '\t' ' ' |
+          sed -e 's/\x1b\[[0-9;?]*[@-~]//g' -e 's/\x1b[()][A-Za-z0-9]//g'
+        ;;
+      *) printf '%s' "$text" ;;
+    esac
+  }
+
+  # Print a message wrapped to <width> with continuation lines aligned under
+  # the message column, one word-separated line per paragraph.
+  _notify_body() {
+    local text=$1 width=$2 indent=$3 line word out len
+    while IFS= read -r line; do
+      [ -n "$line" ] || { printf '\n'; continue; }
+      out=""
+      len=0
+      for word in $line; do
+        if [ "${#word}" -gt "$width" ]; then
+          # A single token longer than the width (a path, a URL): hard-split
+          # it so the line still fits.
+          [ -n "$out" ] && printf '%s\n' "$out"
+          while [ "${#word}" -gt "$width" ]; do
+            printf '%s%s\n' "$indent" "${word:0:width}"
+            word=${word:width}
+          done
+          out=$indent$word
+          len=${#word}
+          continue
+        fi
+        if [ -z "$out" ]; then
+          out=$word
+          len=${#word}
+        elif [ $(( len + 1 + ${#word} )) -le "$width" ]; then
+          out="$out $word"
+          len=$(( len + 1 + ${#word} ))
+        else
+          printf '%s\n' "$out"
+          out=$indent$word
+          len=${#word}
+        fi
+      done
+      printf '%s\n' "$out"
+    done <<< "$text"
+  }
+
   _notify() {
     local level=$1
     local scope=$2
     shift 2
-    local icon code
+    local icon code msg prefix pad
     icon=$(_notify_icon "$level")
+    msg=$(_notify_clean "$*")
+    # Display width of "HH:MM:SS X LEVEL [scope] " (21 + scope).
+    prefix=$((21 + ${#scope}))
     if _notify_color_enabled; then
       code=$(_notify_color "$level")
-      printf '%s %s%s %-6s\033[0m [%s] %s\n' \
-        "$(notify_ts)" "$code" "$icon" "$level" "$scope" "$*"
+      # Clear whatever a leaked TUI fragment left on this line (only when
+      # printing straight to a terminal; the tee'd log stays CR-free).
+      [ -t 1 ] && printf '\r\033[K'
+      printf '%s %s%s %-6s\033[0m [%s] ' \
+        "$(notify_ts)" "$code" "$icon" "$level" "$scope"
+      pad=$(printf '%*s' "$prefix" '')
+      _notify_body "$msg" "$(( $(_notify_width) - prefix ))" "$pad"
     else
       printf '%s %s %-6s [%s] %s\n' \
-        "$(notify_ts)" "$icon" "$level" "$scope" "$*"
+        "$(notify_ts)" "$icon" "$level" "$scope" "$msg"
     fi
   }
 
@@ -102,13 +179,18 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
     exit 1
   }
 
-  # notify_section <title...> : blank line + visual rule
+  # notify_section <title...> : blank line + rule fitted to the terminal width
   notify_section() {
-    local title="$*"
+    local title="$*" width rule
+    width=$(_notify_width)
+    rule=$(( width - 4 - ${#title} ))
+    [ "$rule" -lt 4 ] && rule=4
     if _notify_color_enabled; then
-      printf '\n\033[1;35m── %s ─────────────────────────────────\033[0m\n' "$title"
+      printf '\n\033[1;35m── %s %s\033[0m\n' "$title" \
+        "$(printf '%*s' "$rule" '' | tr ' ' '─')"
     else
-      printf '\n── %s ─────────────────────────────────\n' "$title"
+      printf '\n── %s %s\n' "$title" \
+        "$(printf '%*s' "$rule" '' | tr ' ' '-')"
     fi
   }
 fi
