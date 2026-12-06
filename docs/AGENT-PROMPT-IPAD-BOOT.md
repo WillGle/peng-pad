@@ -174,8 +174,18 @@ line:
 
 `PATCH_TIMING` overrides the offsets (default `0 1 6 7`) and
 `PATCH_START_DELAY` adds a pre-roll if needed. If the device is still absent
-after the countdown, the watcher stops and prints the cold-DFU instruction
-instead of asking for a third replug. Stage 20 prints the engine's last 15
+after the countdown, the watcher waits `PATCH_POST_WAIT` (20 s) for the
+re-enumeration, then stops and prints the cold-DFU instruction instead of
+asking for a third replug.
+
+The boot route now runs the **verified disklog binary** again
+(`beb8d7a1…d939`, the one that booted at 15:26); the timing build is kept as
+`orchard-disklog-timing-0.3.16.bin` so the countdown comes from the watcher
+only. The 19:59 attempt followed the countdown but gaster won `SETUP` with
+`0 bytes went out` — the runs that booted had 576–1728 bytes out. That is the
+next suspect: `ORCHARD_GASTER_ABORT_MAX` (default 0) controls gaster's abort
+window; set it to `1` or `2` to let transfers complete before the abort and
+watch for a non-zero byte count. Stage 20 prints the engine's last 15
 lines when it fails, so the exploit state and the CLI timing appear in the
 operator's terminal.
 

@@ -94,15 +94,31 @@ patch_watch_line() {
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_PWNED" = 0 ] &&
          [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
         if [ "$PATCH_COUNTDOWN" = 1 ]; then
-          # A drop line written during the countdown is stale by now.
-          if usb_has_product 1227 || usb_has_product 1281 || usb_has_product 1014; then
-            return 0
-          fi
-          # The fixed 0/1/6/7 s schedule already ran. Another replug is not
-          # part of the proven sequence; stop instead of guessing.
+          # The countdown just finished; re-enumeration can take a few more
+          # seconds, and drop lines written during it arrive late. Give the
+          # patched device a grace window before declaring failure.
+          local grace=${PATCH_POST_WAIT:-20} gticks state
+          notify_info "$scope" "waiting up to ${grace}s for the device after the countdown"
+          gticks=$((grace * 2))
+          while [ "$gticks" -gt 0 ]; do
+            if usb_has_product 1227; then
+              state=plain
+              declare -F usb_pwnd_state >/dev/null && state=$(usb_pwnd_state)
+              if [ "$state" = pwned ]; then
+                notify_ok "$scope" "pwned DFU reached (PWND); stay connected"
+              else
+                notify_info "$scope" "device is back in DFU; gaster is still working, do not replug"
+              fi
+              return 0
+            fi
+            usb_has_product 1281 && { notify_info "$scope" "device is in Recovery 05ac:1281; do not replug"; return 0; }
+            usb_has_product 1014 && { notify_info "$scope" "Orchard Linux gadget is up; do not replug"; return 0; }
+            sleep 0.5
+            gticks=$((gticks - 1))
+          done
           PATCH_REPLUG_PROMPTED=1
           PATCH_FAILED=1
-          notify_fail "$scope" "still absent after the replug countdown"
+          notify_fail "$scope" "no Apple device ${grace}s after the replug countdown"
           notify_action "$scope" "press Ctrl-C; power off 10-15 s, enter a cold DFU, then retry"
           return 0
         fi
