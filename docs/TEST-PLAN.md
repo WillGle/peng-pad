@@ -46,6 +46,11 @@ Preconditions: cold DFU from off, exactly one `05ac:1227`, writable node, no
 ./pipeline/run.sh --from 10-dfu
 ```
 
+**Hardware result.** 2026-12-06 20:21: the disk-mode chain passed all five
+checks below on the iPad (run `20261206-152540`). Setup and evidence are in
+[AGENT-PROMPT-IPAD-BOOT.md](AGENT-PROMPT-IPAD-BOOT.md). Two more cold boots and
+the warm-restart test remain before calling the chain reliable.
+
 Acceptance, in order:
 
 1. gaster reaches `PATCH` and then `PWND:[gaster]` in the kernel log.

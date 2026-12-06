@@ -10,18 +10,22 @@ usable, touch-friendly Linux device, and compare two systems on real hardware:
 The boot chain comes first. The userland/distro work only starts once
 DFU → exploit → iBSS → m1n1 → Linux → SSH works reliably.
 
-## Current state (2026-12-06 18:30 +07)
+## Current state (2026-12-06 20:21 +07)
 
-- **Boot chain blocked at the exploit.** The 17:03, 17:22, and 17:43 attempts
-  reached gaster `PATCH` but never reached `PWND:[gaster]`; the iPad stopped
-  answering USB descriptors. The port is ruled out (three ports, two
-  controllers). The cable and a host reboot are the remaining variables.
-- **Host is prepared:** orchard CLI **0.3.20**, `orchard-disklog` rebuilt from
-  the same **0.3.20** source with the run-log/`--log`/`/run` fixes, rule USB
-  installed, `doctor` ready, tests green.
-- **iPad storage is wiped** (`WIPE_OK=1`, `asp0n1` has no partitions). There is
-  no iOS and no Linux on it. A failed boot leaves it in DFU; nothing is lost.
-- Rollback while Apple signs 12.5.8/16H88: see
+- **Boot chain proven on hardware.** A host-backed `mode=disk` boot reached
+  PWND, sent iBSS/iBEC/m1n1, enumerated `05ac:1014`, answered SSH, had root
+  `/dev/nbd0p2`, zero failed units, and set `BOOT_OK=1` (run
+  `20261206-152540`).
+- **The working setup is frozen; do not change it for the boot route:**
+  `orchard-disklog` SHA-256 `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX`
+  unset, no `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`, and the
+  manual countdown `[0s] unplug, [1s] plug, [6s] unplug, [7s] plug`.
+  The 20:21 run used USB path `1-2`, so the port is not part of the recipe.
+- **The Arch disk server is still running** to serve the booted guest. That
+  is expected and is why the install preflight refuses while it is up.
+- **Next:** two more cold boots with the same setup (goal asks for three),
+  then either install Omarchy A 0.4.10 to internal storage or compare the
+  running Arch image. Rollback while Apple signs 12.5.8/16H88:
   [docs/ROLLBACK-IPADOS.md](docs/ROLLBACK-IPADOS.md).
 
 ## Run it

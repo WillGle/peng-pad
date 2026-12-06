@@ -19,6 +19,25 @@ Power+Home → DFU (05ac:1227)
 Every cold boot repeats it. This is **tethered**: nothing is written to the
 BootROM, so power loss always means DFU from a host again.
 
+## Verified run (2026-12-06 20:21)
+
+Timeline from `logs/pipeline/20261206-152540/orchard-20261206-201939.log`:
+
+```
+20:19:46  gaster starts; SETUP won after 1120 attempts (0 bytes out)
+20:19:50  SPRAY, ret true
+20:19:53  PATCH; device drops
+20:20:00  manual replug cycle 2 ([6s]/[7s] of the countdown)
+20:20:13  Now you can boot untrusted images (PWND)
+20:20:14  sending patched iBSS
+20:20:15  sending patched iBEC
+20:20:22  05ac:1014 present; SSH and /dev/nbd0p2 verified
+```
+
+`SETUP` reported 0 bytes and the exploit still worked, so the byte count is
+not a success signal. The second physical replug in the countdown was the
+decisive step.
+
 ## Why the bypass works
 
 - checkm8 is a BootROM use-after-free in DFU mode on A5–A11. Apple cannot
