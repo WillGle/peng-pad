@@ -1,0 +1,13 @@
+# Single source of truth for both workflows.
+# Columns are tab-separated: workflow, name, script, responsibility, debug script.
+# pipeline/run.sh and the read-only debug tools read this file.
+boot	00-preflight	00-preflight.sh	Read-only host, kit and verified image checks; no DFU and no USB writes	debug/preflight.sh
+boot	10-dfu	10-dfu.sh	Get exactly one 05ac:1227 DFU device, prepare rule 70/usbmuxd and record it	debug/dfu.sh
+boot	20-boot	20-boot.sh	Start the boot engine exactly once and wait for the configured 05ac:1014 gadget	debug/processes.sh
+boot	30-guest-verify	30-guest-verify.sh	Configure NCM 172.16.42.2/30, verify SSH and root, run the read-only baseline	debug/guest.sh
+install	40-wipe	40-wipe.sh	Dry-run then wipe only /dev/asp0n1 after ALLOW_INTERNAL=1 and typed ERASE	debug/guest.sh
+install	50-poweroff	50-poweroff.sh	Power off the guest, stop the engine and confirm 05ac:1014 is gone	debug/processes.sh
+install	60-dfu	60-dfu.sh	Second DFU entry: confirm exactly one 05ac:1227 device	debug/dfu.sh
+install	70-install	70-install.sh	Run the proven installer after ALLOW_INTERNAL=1 and typed ERASE; no retry	debug/processes.sh
+install	80-boot-installed	80-boot-installed.sh	Detect DFU or an already-booted Linux and start the reference launcher for the installed system	debug/processes.sh
+install	90-verify	90-verify.sh	Verify internal root /dev/asp0n1p2, ID=omarchy and systemd health	debug/guest.sh
