@@ -19,6 +19,7 @@ patch_watch_reset() {
   PATCH_PWNED=0
   PATCH_IBSS=0
   PATCH_REPLUG_PROMPTED=0
+  PATCH_COUNTDOWN=0
   PATCH_FAILED=0
 }
 
@@ -31,11 +32,32 @@ patch_watch_line() {
       PATCH_PWNED=0
       PATCH_IBSS=0
       PATCH_REPLUG_PROMPTED=0
+      PATCH_COUNTDOWN=0
       PATCH_FAILED=0
       notify_action "$scope" "================ PATCH REACHED ================"
-      notify_action "$scope" "timeline: wait 3 s; replug #1 at +3 s; replug #2 at +5 s; stay connected after PWND"
-      notify_action "$scope" "do NOT unplug while a device is listed; drops before PWND are the only reason to replug"
-      notify_info "$scope" "pwned/iBSS drops are expected; the CLI prints the same timing schedule"
+      notify_action "$scope" "prepare the cable; the replug countdown starts at the tool's 'Unplug and replug' line"
+      notify_info "$scope" "do not unplug on 'Stage: PATCH' alone; wait for the countdown"
+      ;;
+
+    *"Unplug and replug the device now"*)
+      # The proven schedule: two unplug/replug cycles, then wait for PWND.
+      # Runs that used it (04:18, 13:11, 15:26) reached 05ac:1014; the
+      # state-driven "wait 8 s then replug" variant did not.
+      if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
+        PATCH_COUNTDOWN=1
+        notify_action "$scope" "PATCH: prepare the cable now; the replug line follows"
+        notify_warn "$scope" "[0s] unplug"
+        sleep 1
+        notify_warn "$scope" "[1s] plug back in"
+        sleep 3
+        notify_info "$scope" "[4s] waiting for the device"
+        sleep 2
+        notify_warn "$scope" "[6s] unplug again"
+        sleep 1
+        notify_warn "$scope" "[7s] plug back in"
+        sleep 3
+        notify_info "$scope" "[10s] done; let the device return to DFU"
+      fi
       ;;
 
     *"Now you can boot untrusted images."*)
@@ -58,12 +80,22 @@ patch_watch_line() {
 
     *"USB now: no Apple device"*)
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_PWNED" = 0 ] &&
-         [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_REPLUG_PROMPTED" = 0 ] &&
-         [ "$PATCH_FAILED" = 0 ]; then
-        # gaster resets the port itself after the exploit. The success case
-        # shows the device returning by itself 0.3-6 s later; the old 1 s
-        # check fired during that window and made the operator pull the
-        # cable while the patched BootROM was still re-enumerating.
+         [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
+        if [ "$PATCH_COUNTDOWN" = 1 ]; then
+          # A drop line written during the countdown is stale by now.
+          if usb_has_product 1227 || usb_has_product 1281 || usb_has_product 1014; then
+            return 0
+          fi
+          # The fixed 0/1/6/7 s schedule already ran. Another replug is not
+          # part of the proven sequence; stop instead of guessing.
+          PATCH_REPLUG_PROMPTED=1
+          PATCH_FAILED=1
+          notify_fail "$scope" "still absent after the replug countdown"
+          notify_action "$scope" "press Ctrl-C; power off 10-15 s, enter a cold DFU, then retry"
+          return 0
+        fi
+        [ "$PATCH_REPLUG_PROMPTED" = 0 ] || return 0
+        # No countdown line yet: wait before touching the cable.
         local wait_s=${PATCH_WAIT_SECONDS:-8} ticks state
         notify_info "$scope" "waiting up to ${wait_s}s for the exploit to re-enumerate; do not touch the cable"
         ticks=$((wait_s * 2))

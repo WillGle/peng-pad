@@ -145,12 +145,18 @@ with four changes: `--log`, the run log in `launch --disk`, the `/run` udev
 path, and a replug schedule printed at every post-exploit drop:
 
 ```
-replug timing: leave the cable alone while 'USB now:' lists a device
-replug timing: if no Apple device is present 3.0 s after the drop, unplug and replug once
-replug timing: if it is still absent 2.0 s later (~5.0 s after the drop), unplug and replug a second time
+replug timing: at 'Unplug and replug the device now' -> [0s] unplug, [1s] plug back in
+replug timing: [6s] unplug again, [7s] plug back in, [10s] done; then let the device return
 replug timing: after PWND or an iBSS/m1n1 upload starts, stay connected; USB drops are normal
 replug timing: no PWND after the reset window; stop, power off 10-15 s, enter a cold DFU, then retry
 ```
+
+This is the schedule the successful runs followed (04:18 and 13:11 reached
+`05ac:1014`; 15:26 booted). The state-driven "wait 8 s, then replug once"
+variant did not reach PWND in any attempt today. The watcher now prints the
+countdown itself, triggered by the tool's `Unplug and replug the device now`
+line, and stops with a cold-DFU instruction if the device is still absent
+after `[10s]`.
 
 The pipeline watcher prints the same timeline at PATCH and only asks for cable
 action after `PATCH_WAIT_SECONDS` (8 s) of confirmed absence. Stage 20 now

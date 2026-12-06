@@ -34,7 +34,7 @@ index ff9c860..d7c46dc 100644
      let event = |value: serde_json::Value| {
          if global.json {
 diff --git a/crates/runtime/src/replug.rs b/crates/runtime/src/replug.rs
-index b7ceace..fad442a 100644
+index b7ceace..a03d714 100644
 --- a/crates/runtime/src/replug.rs
 +++ b/crates/runtime/src/replug.rs
 @@ -184,6 +184,12 @@ fn watch_with(dropped: &dyn Fn() -> Option<Duration>, returned: &dyn Fn() -> boo
@@ -42,10 +42,10 @@ index b7ceace..fad442a 100644
      let since = Instant::now();
      step(&format!("USB port reset: the device dropped after the exploit; waiting {:.1} s for it to come back", settle.as_secs_f64()));
 +    // Direct timing, in the CLI output: the operator should not have to watch
-+    // a second terminal or guess when to touch the cable.
-+    step("replug timing: leave the cable alone while 'USB now:' lists a device");
-+    step("replug timing: if no Apple device is present 3.0 s after the drop, unplug and replug once");
-+    step("replug timing: if it is still absent 2.0 s later (~5.0 s after the drop), unplug and replug a second time");
++    // a second terminal or guess when to touch the cable. This is the schedule
++    // the successful runs (04:18, 13:11, 15:26) followed.
++    step("replug timing: at 'Unplug and replug the device now' -> [0s] unplug, [1s] plug back in");
++    step("replug timing: [6s] unplug again, [7s] plug back in, [10s] done; then let the device return");
 +    step("replug timing: after PWND or an iBSS/m1n1 upload starts, stay connected; USB drops are normal");
      if await_until(stop, settle, returned) {
          step(&format!("USB port reset: not needed, the device came back by itself after {:.1} s", since.elapsed().as_secs_f64()));
