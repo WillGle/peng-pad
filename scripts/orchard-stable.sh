@@ -10,6 +10,12 @@ PATCHED=${ORCHARD_PATCHED:-$HOME/.local/bin/orchard-patched}
 RAM_KNOWN="$HOME/.cache/orchard/private/ram-ssh/network_known_hosts"
 LIB=/nix/store/qfqamgswkdrm9klxw335dwcazlc5r2v9-libusb-1.0.29/lib
 export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Protect the laptop's xHCI port: Orchard's replug monitor power-cycles the
+# port up to 3 times per failed attempt (ORCHARD_PORT_RESET_SECONDS, default
+# 10 s). The operator replug is what produces PWND here, so the electrical
+# resets are off by default. Set ORCHARD_PORT_RESET_SECONDS=10 to restore
+# the old behaviour.
+export ORCHARD_PORT_RESET_SECONDS=${ORCHARD_PORT_RESET_SECONDS:-0}
 
 ensure_patched() {
   [ -x "$ORIG" ] || { echo "orchard not found at $ORIG" >&2; exit 1; }

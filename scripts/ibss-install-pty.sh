@@ -111,7 +111,7 @@ while (( SECONDS < deadline )); do
       timeout 10 pkexec sh -c '
         rmmod apple_mfi_fastcharge 2>/dev/null || true
         udevadm control --reload 2>/dev/null || true
-        udevadm trigger --subsystem-match=usb 2>/dev/null || true
+        udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
       ' >>"$LOG" 2>&1 || log "pkexec/MFi cleanup failed or was skipped; continuing"
     fi
     sleep 1

@@ -535,7 +535,9 @@ host_udev_reload() {
   need_root || return 1
   "${SUDO[@]}" udevadm control --reload 2>/dev/null ||
     "${SUDO[@]}" udevadm control --reload-rules 2>/dev/null || true
-  "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
+  # Target only Apple devices: a system-wide USB trigger re-enumerates the
+  # mouse, keyboard and camera too, which is needless churn on the port.
+  "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
 }
 # host_apply_profile <baseline|minimal> <dfu-sysfs-dir>
 #   Apply the proven USB profile while the caller still has an interactive

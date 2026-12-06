@@ -38,7 +38,12 @@ The setup that worked, **keep it exactly**:
    already set. The 20:30 install failed with `orchard-patched` 0.3.20
    (SETUP won in 1 attempt, no PWND); the 20:21 boot used 0.3.15.
 3. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
-4. No `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`.
+4. `ORCHARD_PORT_RESET_SECONDS` now defaults to **0** in
+   `scripts/orchard-stable.sh`: Orchard no longer power-cycles the xHCI port
+   (it did up to 3 times per failed attempt). Override with `=10` only if the
+   replug monitor is needed again. Udev triggers are narrowed to
+   `idVendor=05ac`, so a profile apply no longer re-enumerates the mouse,
+   keyboard, camera, etc. No `PATCH_TIMING=auto`.
 5. Manual countdown: `[0s] UNPLUG NOW`, `[1s] PLUG BACK NOW`,
    `[6s] UNPLUG AGAIN NOW`, `[7s] PLUG BACK NOW`; then hands off.
 6. This run used USB path `1-2`; the port was not the cause.

@@ -296,7 +296,7 @@ apply_profile() {
     log "baseline: autoprobe is $(cat "$AUTOPROBE" 2>/dev/null || echo '?') (must be 1)"
     "${SUDO[@]}" rmmod apple_mfi_fastcharge 2>/dev/null || true
     "${SUDO[@]}" udevadm control --reload 2>/dev/null || true
-    "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
+    "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
     sleep 1
     log "baseline: one rmmod + udev reload/trigger + sleep 1; no watcher/watchdog/tail"
   else
@@ -306,7 +306,7 @@ apply_profile() {
     set_autoprobe 0 || die "could not set $AUTOPROBE=0"
     "${SUDO[@]}" rmmod apple_mfi_fastcharge 2>/dev/null || true
     "${SUDO[@]}" udevadm control --reload 2>/dev/null || true
-    "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
+    "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
     sleep 1
     if mfi_bound "$DFU_DIR"; then
       printf '%s\n' "$(basename "$DFU_DIR")" |
