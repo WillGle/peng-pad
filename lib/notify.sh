@@ -167,10 +167,15 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
       pad=$(printf '%*s' "$prefix" '')
       _notify_body "$msg" "$(( $(_notify_width) - prefix ))" "$pad"
     else
-      # Plain text (logs): same columns as every other level, with a `!`
-      # gutter and a leading blank line so an ACTION never hides in the log.
-      printf '%s %s %-6s [%s] %s\n' \
-        "$(notify_ts)" "!" "$level" "$scope" "$msg"
+      # Plain text (logs): same columns as every other level; ACTION keeps
+      # its leading blank line and gets a `!` gutter so it never hides.
+      if [ "$level" = ACTION ]; then
+        printf '%s %s %-6s [%s] %s\n' \
+          "$(notify_ts)" '!' "$level" "$scope" "$msg"
+      else
+        printf '%s %s %-6s [%s] %s\n' \
+          "$(notify_ts)" "$icon" "$level" "$scope" "$msg"
+      fi
     fi
   }
 

@@ -17,7 +17,7 @@ The boot chain must work before any distro work continues.
 ## Live state (read before touching anything)
 
 ```sh
-cd /mnt/vault/dev/hardware-lab/ipad-jb
+cd /mnt/vault/dev/hardware-lab/peng-pad
 ./pipeline/run.sh --status
 ./debug/state.sh
 ./debug/processes.sh
@@ -64,6 +64,38 @@ What this rules out and what is left:
 The successful 15:26 run had gaster `SETUP won after 4651 attempts` with up to
 1728 bytes out. The failures won after 410 (17:22) and 46 (17:43) attempts with
 0 bytes out. That difference is recorded as a hypothesis only.
+
+## 2026-12-06 19:25 — orchard 0.3.20 attempt (failed at PWND)
+
+The first attempt with orchard 0.3.20 ran on port `1-1` (the port of the only
+successful boot) after a host reboot. It failed the same way as the 0.3.16
+runs:
+
+- PATCH at 19:25:16, device re-enumerated once, then vanished.
+- The replug ACTION fired at 19:25:18; after that the kernel logged
+  `unable to read config index 0 descriptor/start: -110`, then `-71`, then
+  repeated descriptor timeouts.
+- No `PWND:[gaster]` line in the kernel log. gaster was interrupted at
+  19:25:59; stage 20 failed.
+- `orchard-20261206-192453.log` ends at
+  `Unplug and replug the device now (at least 2 times)` → `ret: true`, then the
+  device is gone. No iBSS.
+
+Conclusions:
+
+- The CLI generation (0.3.16 vs 0.3.20) is **not** the discriminator.
+- The port is **not** the discriminator (this failure is on `1-1`).
+- Remaining variable: the **cable**. Official troubleshooting says the Apple
+  USB-C→Lightning cable often does not come back in download mode after
+  checkm8, which matches every failed attempt here.
+
+The repo directory was renamed `ipad-jb` → `peng-pad` during the run. The
+running chain kept the old absolute path; its INT trap could not rewrite the
+checkpoint, so the checkpoint was corrected by hand to
+`20-boot failed / interrupted`. **Do not rename the directory while a run is
+active.**
+
+Next attempt: change only the cable. Power off, cold DFU, same command.
 
 ## Prepared host state
 
