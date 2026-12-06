@@ -107,18 +107,6 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
       out=""
       len=0
       for word in $line; do
-        if [ "${#word}" -gt "$width" ]; then
-          # A single token longer than the width (a path, a URL): hard-split
-          # it so the line still fits.
-          [ -n "$out" ] && printf '%s%s\033[0m\n' "$sgr" "$out"
-          while [ "${#word}" -gt "$width" ]; do
-            printf '%s%s%s\033[0m\n' "$sgr" "$indent" "${word:0:width}"
-            word=${word:width}
-          done
-          out=$indent$word
-          len=${#word}
-          continue
-        fi
         if [ -z "$out" ]; then
           out=$word
           len=${#word}
@@ -151,9 +139,10 @@ if [ "${NOTIFY_LIB_LOADED:-0}" != "1" ]; then
     fi
     _NOTIFY_LAST_LEVEL=$level
     if _notify_color_enabled; then
-      # Clear whatever a leaked TUI fragment left on this line (only when
-      # printing straight to a terminal; the tee'd log stays CR-free).
-      [ -t 1 ] && printf '\r\033[K'
+      # Clear whatever a leaked TUI fragment left on this line. This goes
+      # to the terminal directly, so a stage piped through tee still gets a
+      # clean start column while the log file stays free of CR.
+      { printf '\r\033[K' >/dev/tty; } 2>/dev/null || true
       if [ "$level" = ACTION ]; then
         printf '%s \033[1;30;46m▶ ACTION\033[0m \033[1;36m[%s]\033[0m ' \
           "$(notify_ts)" "$scope"

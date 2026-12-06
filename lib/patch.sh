@@ -78,6 +78,14 @@ patch_watch_line() {
       fi
       ;;
 
+    *"tool time limit is up"*|*"Starting your iPad didn't work"*|*"problem: failed"*)
+      if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_FAILED" = 0 ]; then
+        PATCH_FAILED=1
+        notify_fail "$scope" "gaster/Orchard ended the attempt"
+        notify_action "$scope" "press Ctrl-C; power off 10-15 s, enter a cold DFU, then retry"
+      fi
+      ;;
+
     *"Now you can boot untrusted images."*)
       if [ "$PATCH_PWNED" = 0 ]; then
         PATCH_PWNED=1
@@ -100,12 +108,12 @@ patch_watch_line() {
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_PWNED" = 0 ] &&
          [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
         if [ "$PATCH_COUNTDOWN" = 1 ]; then
-          # The countdown just finished; re-enumeration can take a few more
-          # seconds, and drop lines written during it arrive late. Give the
-          # patched device a grace window before declaring failure.
-          local grace=${PATCH_POST_WAIT:-20} gticks state
-          [ "${PATCH_TIMING:-}" = auto ] && grace=$((grace + 15))
-          notify_info "$scope" "waiting up to ${grace}s for the device after the countdown"
+          # gaster keeps trying for 120 s and Orchard retries by itself when
+          # the device returns. Do not stop on the first absence: wait until
+          # gaster says it failed, or the grace window ends, while reporting
+          # any device that comes back.
+          local grace=${PATCH_POST_WAIT:-150} gticks state
+          notify_info "$scope" "countdown done; waiting up to ${grace}s for gaster/Orchard to finish"
           gticks=$((grace * 2))
           while [ "$gticks" -gt 0 ]; do
             if usb_has_product 1227; then
@@ -113,19 +121,16 @@ patch_watch_line() {
               declare -F usb_pwnd_state >/dev/null && state=$(usb_pwnd_state)
               if [ "$state" = pwned ]; then
                 notify_ok "$scope" "pwned DFU reached (PWND); stay connected"
-              else
-                notify_info "$scope" "device is back in DFU; gaster is still working, do not replug"
+                return 0
               fi
-              return 0
             fi
-            usb_has_product 1281 && { notify_info "$scope" "device is in Recovery 05ac:1281; do not replug"; return 0; }
-            usb_has_product 1014 && { notify_info "$scope" "Orchard Linux gadget is up; do not replug"; return 0; }
+            usb_has_product 1014 && { notify_info "$scope" "Orchard Linux gadget is up"; return 0; }
             sleep 0.5
             gticks=$((gticks - 1))
           done
           PATCH_REPLUG_PROMPTED=1
           PATCH_FAILED=1
-          notify_fail "$scope" "no Apple device ${grace}s after the replug countdown"
+          notify_fail "$scope" "gaster/Orchard did not reach PWND within ${grace}s"
           notify_action "$scope" "press Ctrl-C; power off 10-15 s, enter a cold DFU, then retry"
           return 0
         fi
