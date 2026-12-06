@@ -81,9 +81,21 @@ runs:
   `Unplug and replug the device now (at least 2 times)` → `ret: true`, then the
   device is gone. No iBSS.
 
-The operator's observation is decisive: the 15:26 run reached Omarchy Linux
-(USB gadget `05ac:1014`, SSH) with **the same cable and the same laptop USB
-port**. Cable and port are therefore ruled out; do not change them.
+Correction 20:15: the port was **not** correctly ruled out. Both successes
+that reached PWND (15:26 and 16:52) enumerated on `1-1`. Every failure since
+17:00 enumerated on `1-2`, and the 17:43 try was on `7-1` (another
+controller). After the reboot, attempts at 19:59, 20:02, 20:05, and 20:10 all
+ran on `1-2` again; none reached PWND and each showed descriptor timeouts
+(`-110`) right after the replug.
+
+The one post-reboot `1-1` attempt (19:25) used the unproven 0.3.20 disklog
+plus the 1-second replug prompt, so it does not clear the port. The verified
+setup (disklog `beb8d7a1`, 0/1/6/7 countdown, abort 0) has not been tried on
+`1-1` yet. The next attempt must move the cable to the port that enumerates
+as `1-1` and verify the path before starting.
+
+The cable itself remains unproven either way, but it is no longer the first
+variable: the success port is.
 
 What was different at 15:26:
 
