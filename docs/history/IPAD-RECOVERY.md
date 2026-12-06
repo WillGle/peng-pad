@@ -2,7 +2,7 @@
 
 > **2026-12-05 20:05 — đường lui iPadOS đang mở:** iPadOS 12.5.8 (16H88) vẫn
 > được Apple ký; `asp0n1` APFS còn nguyên; IPSW đã verify SHA-256. Xem
-> [ROLLBACK-IPADOS.md](ROLLBACK-IPADOS.md). Không chạy `orchard install` nếu
+> [ROLLBACK-IPADOS.md](../ROLLBACK-IPADOS.md). Không chạy `orchard install` nếu
 > chưa có quyết định riêng.
 
 Ngày: 2026-12-05. Mục đích: đưa iPad về iPadOS bình thường, không mất dữ liệu,

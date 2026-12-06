@@ -1,6 +1,6 @@
 # RUNBOOK — Đưa `ipad-work` lên iPad Air 1 (`j71`)
 
-> Start with the [current agent handoff](AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
+> Start with the [current agent handoff](../AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
 
 Phiên bản: 2026-12-05. Đây là quy trình chuẩn sau sự cố F31. Mục tiêu là boot
 Linux **một cách có kiểm soát**, không ghi bộ nhớ trong, và dừng ngay khi đường
@@ -27,7 +27,7 @@ ra artifact riêng và đối chiếu hash của helper trong đó với bundle 
 build. Việc đưa initramfs vào boot p1 cần phê duyệt riêng.
 
 Image v3 offline chỉ tích hợp các thay đổi userland USB. Bằng chứng kiểm
-thử nằm trong [TEST-PLAN.md](TEST-PLAN.md).
+thử nằm trong [TEST-PLAN.md](../TEST-PLAN.md).
 
 ## 0. Nguyên tắc bất biến
 

@@ -162,7 +162,7 @@ export ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog
 
 ## Links
 
-- [Agent handoff](AGENT-PROMPT-IPAD-BOOT.md)
+- [Agent handoff](../AGENT-PROMPT-IPAD-BOOT.md)
 - [Experiment notes, 2026-12-05](EXPERIMENT-NOTES-20261205.md)
 - [Baseline boot guide](MINIMAL-BOOT-GUIDE.md)
 - [Failure log F31](FAILURES.md)

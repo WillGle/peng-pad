@@ -1,6 +1,6 @@
 # Ghi chú thử nghiệm — 2026-12-05
 
-> Start with the [current agent handoff](AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
+> Start with the [current agent handoff](../AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
 
 File này là **nhật ký liên tục** của các lần thử boot. Mỗi mục ghi: thời gian,
 trạng thái trước, hành động, kết quả, kết luận. Log gốc nằm trong `logs/`.

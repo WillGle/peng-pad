@@ -1,6 +1,6 @@
 # Lần boot tiếp theo sau khi sạc (GPU + cold boot 3/3)
 
-> Start with the [current agent handoff](AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
+> Start with the [current agent handoff](../AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
 >
 > **2026-12-05 19:10:** the 7.3.7 correlation was a false lead; `-110` is
 > transient and also occurs on 7.3.6. The pwn discriminator is replug timing.

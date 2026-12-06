@@ -1,6 +1,6 @@
 # Session log review — Orchard/Arch boot, 2026-12-04 → 2026-12-05
 
-> Start with the [current agent handoff](AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
+> Start with the [current agent handoff](../AGENT-PROMPT-IPAD-BOOT.md) for the live-state checks and low-memory Arch image. This page preserves earlier experiments and procedures.
 
 Cập nhật: 2026-12-05 15:45. Đây là bản ghi chú **đọc lại toàn bộ log** từ đầu
 phiên: cài Orchard thành công, các lần boot Orchard, các lần `--disk`/Arch, và

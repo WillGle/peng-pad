@@ -194,7 +194,7 @@ năng lớn nhất còn lại. Không sửa kernel/boot chain để làm việc 
 ## Liên kết
 
 - [`GOAL-REVIEW.md`](GOAL-REVIEW.md) — đánh giá độc lập, blocker và đề xuất chỉnh goal
-- [`DEVICE.md`](DEVICE.md)
-- [`BOOT-CHAIN.md`](BOOT-CHAIN.md)
-- [`TEST-PLAN.md`](TEST-PLAN.md)
+- [`DEVICE.md`](../DEVICE.md)
+- [`BOOT-CHAIN.md`](../BOOT-CHAIN.md)
+- [`TEST-PLAN.md`](../TEST-PLAN.md)
 - [`CUSTOM-DISTRO.md`](CUSTOM-DISTRO.md)

@@ -1,7 +1,7 @@
 # Pipeline Option A — implementation notes
 
 Date: 2026-12-06. Contract: [PIPELINE-OPTION-A-BRIEF.md](PIPELINE-OPTION-A-BRIEF.md).
-Operator guide: [pipeline/README.md](../pipeline/README.md).
+Operator guide: [pipeline/README.md](../../pipeline/README.md).
 
 ## 1. Final stage map
 

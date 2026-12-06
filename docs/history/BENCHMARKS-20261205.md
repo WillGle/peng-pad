@@ -358,12 +358,12 @@ ssh -i ~/.cache/orchard/private/ssh/id_ed25519 tablet@172.16.42.1 \
 
 ## 9. Liên kết
 
-- [Device profile](DEVICE.md)
-- [Test plan](TEST-PLAN.md)
+- [Device profile](../DEVICE.md)
+- [Test plan](../TEST-PLAN.md)
 - [Goal baseline](GOAL.md)
 - [Optimization](OPTIMIZATION.md)
 - [Frame jank profiling](FRAME-JANK-PROFILING.md)
 - [GPU notes](GPU.md)
 - [Boot success / NBD fix](KERNEL-7.3.7-REGRESSION.md)
 - [Experiment notes 2026-12-05](EXPERIMENT-NOTES-20261205.md)
-- [Agent handoff](AGENT-PROMPT-IPAD-BOOT.md)
+- [Agent handoff](../AGENT-PROMPT-IPAD-BOOT.md)
