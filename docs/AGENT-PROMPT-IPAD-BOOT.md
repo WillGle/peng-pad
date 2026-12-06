@@ -4,6 +4,10 @@ Last updated: **2026-12-06 18:30 +07**.
 
 ## Objective
 
+Device name: **peng-pad**. The only hard requirement is that **DFU stays
+reachable**, because DFU is how Linux is installed or changed. iPadOS is gone
+and will not be restored; there is no iPadOS fallback requirement.
+
 Get a reliable boot chain on the iPad Air 1 (`iPad4,1`, `j71`) using the
 official Orchard/Omarchy exploit path, then:
 

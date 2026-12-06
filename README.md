@@ -1,7 +1,14 @@
-# iPad Air 1 Linux lab
+# peng-pad
 
-Goal: turn a first-generation iPad Air (`iPad4,1`, `j71`, A7, 1 GB RAM) into a
-usable, touch-friendly Linux device, and compare two systems on real hardware:
+This project is **peng-pad** (penguine pad): a first-generation iPad Air
+(`iPad4,1`, `j71`, A7, 1 GB RAM) used as a Linux device.
+
+The only hard requirement from 2026-12-06 on: **DFU must stay reachable** so
+Linux can be installed or changed at any time. iPadOS is gone and will not be
+restored; a full-disk Linux install is the target. Everything else (iPadOS
+fallback, dual boot, iPadOS data) is out of scope.
+
+Two systems are compared on real hardware:
 
 1. **Omarchy A** installed with the official Orchard tools and the official
    checkm8/ibss boot exploit.
