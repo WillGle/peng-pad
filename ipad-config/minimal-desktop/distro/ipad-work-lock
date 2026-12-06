@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+"""Touch-first 6-digit PIN lock for the ipad-work labwc session.
+
+A layer-shell overlay with a large keypad. It verifies the PIN against
+/etc/ipad-work/pin (PBKDF2-SHA256), so the account password can stay the
+long Orchard password. This is a Level 1 lock screen: it covers the session
+and owns the keyboard, but it is not ext-session-lock. Keep `swaylock` as the
+secure fallback.
+
+Usage:
+  ipad-work-lock                 show the lock screen
+  ipad-work-lock --check PIN     verify a PIN (no GUI)
+  ipad-work-lock --hash PIN      print a hash for /etc/ipad-work/pin
+"""
+import argparse
+import atexit
+import hashlib
+import hmac
+import os
+import signal
+import subprocess
+import sys
+import time
+
+PIN_FILE = os.environ.get("IPAD_WORK_PIN_FILE", "/etc/ipad-work/pin")
+PID_FILE = os.environ.get("IPAD_WORK_LOCK_PID", "/run/user/1000/ipad-work-lock.pid")
+BAR_STATE = os.environ.get("IPAD_WORK_BAR_STATE", "/run/user/1000/ipad-work-bar-hidden")
+DIGITS = 6
+ITERATIONS = 200_000
+
+
+def waybar_pid():
+    try:
+        out = subprocess.check_output(["pgrep", "-x", "waybar"], text=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for token in out.split():
+        try:
+            return int(token)
+        except ValueError:
+            pass
+    return None
+
+
+def set_waybar_hidden(hidden):
+    """Hide the bar while the PIN pad owns the screen; restore it on unlock."""
+    state = os.path.exists(BAR_STATE)
+    if hidden == state:
+        return
+    pid = waybar_pid()
+    if pid is None:
+        return
+    try:
+        os.kill(pid, signal.SIGUSR1)
+    except OSError:
+        return
+    try:
+        if hidden:
+            open(BAR_STATE, "w", encoding="ascii").close()
+        else:
+            os.unlink(BAR_STATE)
+    except OSError:
+        pass
+
+
+def read_hash(path=PIN_FILE):
+    try:
+        with open(path, "r", encoding="ascii") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def verify_hash(pin, line):
+    if not line:
+        return False, "PIN file is missing"
+    parts = line.strip().split("$")
+    if len(parts) != 4 or parts[0] != "pbkdf2-sha256":
+        return False, "PIN file is not a PBKDF2 hash"
+    try:
+        iterations = int(parts[1])
+        salt = bytes.fromhex(parts[2])
+        expected = bytes.fromhex(parts[3])
+    except ValueError:
+        return False, "PIN file is damaged"
+    if not 1 <= iterations <= 2_000_000:
+        return False, "PIN iterations are out of range"
+    got = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, iterations)
+    if hmac.compare_digest(got, expected):
+        return True, "ok"
+    return False, "wrong PIN"
+
+
+def verify_pin(pin, path=PIN_FILE):
+    return verify_hash(pin, read_hash(path))
+
+
+def make_hash(pin, salt=None):
+    salt = os.urandom(16) if salt is None else bytes(salt)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, ITERATIONS)
+    return f"pbkdf2-sha256${ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def pid_alive():
+    try:
+        pid = int(open(PID_FILE, encoding="ascii").read().strip())
+    except (OSError, ValueError):
+        return False
+    if pid <= 1:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def write_pid():
+    try:
+        os.makedirs(os.path.dirname(PID_FILE), exist_ok=True)
+        with open(PID_FILE, "w", encoding="ascii") as f:
+            f.write(f"{os.getpid()}\n")
+    except OSError:
+        pass
+    atexit.register(remove_pid)
+
+
+def remove_pid():
+    try:
+        if open(PID_FILE, encoding="ascii").read().strip() == str(os.getpid()):
+            os.unlink(PID_FILE)
+    except OSError:
+        pass
+
+
+CSS = """
+window.ipad-work-lock { background-color: #142620; }
+.ipad-title { color: #dfede5; font-size: 30px; font-weight: bold; }
+.ipad-sub { color: #8bcbb1; font-size: 18px; }
+.ipad-dot { color: #8bcbb1; font-size: 34px; }
+.ipad-dot-off { color: #2b5147; font-size: 34px; }
+.ipad-error { color: #ffb4a9; font-size: 18px; }
+button.key { background: #2b5147; color: #dfede5; font-size: 30px; border-radius: 14px;
+             border: 1px solid #203b31; min-width: 120px; min-height: 96px; margin: 8px; }
+button.key:active { background: #8bcbb1; color: #142620; }
+button.key-del { background: #203b31; color: #f0faf4; font-size: 20px; }
+.ipad-foot { color: #2b5147; font-size: 12px; }
+"""
+
+
+class LockApp:
+    def __init__(self, pin_file):
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Gtk4LayerShell", "1.0")
+        from gi.repository import Gio, Gtk, Gdk
+
+        self.Gtk = Gtk
+        self.Gdk = Gdk
+        self.pin_file = pin_file
+        self.window = None
+        self.app = Gtk.Application(application_id="com.ipadwork.Lock",
+                                   flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.app.connect("activate", self.activate)
+        self.app.connect("startup", self.startup)
+        self.app.connect("shutdown", self.shutdown)
+
+    def shutdown(self, _app):
+        set_waybar_hidden(False)
+        remove_pid()
+
+    def startup(self, app):
+        self.Gtk.Application.do_startup(app)
+        provider = self.Gtk.CssProvider()
+        provider.load_from_data(CSS.encode("utf-8"))
+        self.Gtk.StyleContext.add_provider_for_display(
+            self.Gdk.Display.get_default(),
+            provider,
+            self.Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+    def activate(self, app):
+        if self.window is not None:
+            self.window.present()
+            return
+        self.window = LockWindow(self, app)
+
+    def run(self, argv):
+        return self.app.run(argv)
+
+
+class LockWindow:
+    def __init__(self, owner, app):
+        Gtk = owner.Gtk
+        Gdk = owner.Gdk
+        from gi.repository import Gtk4LayerShell, GLib
+
+        self.Gtk = Gtk
+        self.GLib = GLib
+        self.owner = owner
+        self.app = app
+        self.pin = ""
+        self._allow_close = False
+        self._checking = False
+
+        self.window = Gtk.Window(application=app)
+        self.window.add_css_class("ipad-work-lock")
+        self.window.set_title("ipad-work lock")
+        self.window.set_decorated(False)
+        self.window.set_resizable(False)
+        self.window.set_default_size(768, 1024)
+        self.window.set_can_focus(True)
+        self.window.connect("close-request", self.on_close_request)
+
+        Gtk4LayerShell.init_for_window(self.window)
+        Gtk4LayerShell.set_namespace(self.window, "ipad-work-lock")
+        Gtk4LayerShell.set_layer(self.window, Gtk4LayerShell.Layer.OVERLAY)
+        for edge in (Gtk4LayerShell.Edge.TOP, Gtk4LayerShell.Edge.BOTTOM,
+                     Gtk4LayerShell.Edge.LEFT, Gtk4LayerShell.Edge.RIGHT):
+            Gtk4LayerShell.set_anchor(self.window, edge, True)
+        Gtk4LayerShell.set_exclusive_zone(self.window, 0)
+        Gtk4LayerShell.set_keyboard_mode(self.window, Gtk4LayerShell.KeyboardMode.EXCLUSIVE)
+        set_waybar_hidden(True)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        root.set_margin_top(48)
+        root.set_margin_bottom(20)
+        root.set_margin_start(32)
+        root.set_margin_end(32)
+        self.window.set_child(root)
+
+        title = Gtk.Label(label="iPad")
+        title.add_css_class("ipad-title")
+        title.set_halign(Gtk.Align.CENTER)
+        root.append(title)
+
+        sub = Gtk.Label(label="Enter passcode")
+        sub.add_css_class("ipad-sub")
+        sub.set_halign(Gtk.Align.CENTER)
+        root.append(sub)
+
+        dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        dots.set_halign(Gtk.Align.CENTER)
+        dots.set_margin_top(18)
+        dots.set_margin_bottom(4)
+        root.append(dots)
+        self.dots = []
+        for _ in range(DIGITS):
+            dot = Gtk.Label(label="○")
+            dot.add_css_class("ipad-dot-off")
+            dots.append(dot)
+            self.dots.append(dot)
+
+        self.error = Gtk.Label(label="")
+        self.error.add_css_class("ipad-error")
+        self.error.set_halign(Gtk.Align.CENTER)
+        self.error.set_size_request(-1, 28)
+        root.append(self.error)
+
+        keypad = Gtk.Grid()
+        keypad.set_row_homogeneous(True)
+        keypad.set_column_homogeneous(True)
+        keypad.set_row_spacing(0)
+        keypad.set_column_spacing(0)
+        keypad.set_vexpand(True)
+        keypad.set_valign(Gtk.Align.FILL)
+        keypad.set_margin_top(8)
+        root.append(keypad)
+
+        keys = [("1", 0, 0), ("2", 0, 1), ("3", 0, 2),
+                ("4", 1, 0), ("5", 1, 1), ("6", 1, 2),
+                ("7", 2, 0), ("8", 2, 1), ("9", 2, 2),
+                ("", 3, 0), ("0", 3, 1), ("DEL", 3, 2)]
+        for label, row, col in keys:
+            if label == "":
+                spacer = Gtk.Box()
+                spacer.set_hexpand(True)
+                spacer.set_vexpand(True)
+                keypad.attach(spacer, col, row, 1, 1)
+                continue
+            button = Gtk.Button(label=label)
+            button.add_css_class("key")
+            if label == "DEL":
+                button.add_css_class("key-del")
+            button.set_hexpand(True)
+            button.set_vexpand(True)
+            button.set_can_focus(False)
+            button.connect("clicked", self.on_key_button, label)
+            keypad.attach(button, col, row, 1, 1)
+
+        foot = Gtk.Label(label="ipad-work · PIN")
+        foot.add_css_class("ipad-foot")
+        foot.set_halign(Gtk.Align.CENTER)
+        root.append(foot)
+
+        controller = Gtk.EventControllerKey()
+        controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        controller.connect("key-pressed", self.on_key_pressed)
+        self.window.add_controller(controller)
+
+        self.window.present()
+        GLib.idle_add(self.focus)
+
+    def focus(self):
+        self.window.grab_focus()
+        return False
+
+    def on_close_request(self, _window):
+        return not self._allow_close
+
+    def update_dots(self):
+        for i, dot in enumerate(self.dots):
+            filled = i < len(self.pin)
+            dot.set_text("●" if filled else "○")
+            dot.remove_css_class("ipad-dot" if not filled else "ipad-dot-off")
+            dot.add_css_class("ipad-dot" if filled else "ipad-dot-off")
+
+    def on_key_button(self, _button, label):
+        if label == "DEL":
+            self.backspace()
+        else:
+            self.add_digit(label)
+
+    def add_digit(self, digit):
+        if self._checking or len(self.pin) >= DIGITS:
+            return
+        self.pin += digit
+        self.error.set_text("")
+        self.update_dots()
+        if len(self.pin) == DIGITS:
+            self._checking = True
+            self.GLib.timeout_add(90, self.check_pin)
+
+    def backspace(self):
+        if self._checking:
+            return
+        self.pin = self.pin[:-1]
+        self.error.set_text("")
+        self.update_dots()
+
+    def on_key_pressed(self, _controller, keyval, _keycode, _state):
+        Gdk = self.Gdk
+        if Gdk.KEY_0 <= keyval <= Gdk.KEY_9:
+            self.add_digit(chr(keyval))
+            return True
+        if Gdk.KEY_KP_0 <= keyval <= Gdk.KEY_KP_9:
+            self.add_digit(chr(keyval - Gdk.KEY_KP_0 + ord("0")))
+            return True
+        if keyval == Gdk.KEY_BackSpace:
+            self.backspace()
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if len(self.pin) == DIGITS and not self._checking:
+                self._checking = True
+                self.check_pin()
+            return True
+        return False
+
+    def check_pin(self):
+        ok, _why = verify_pin(self.pin, self.owner.pin_file)
+        if ok:
+            self._allow_close = True
+            self.error.set_text("Unlocked")
+            remove_pid()
+            self.GLib.timeout_add(120, lambda: (self.app.quit(), False)[1])
+            return False
+        self._checking = False
+        self.pin = ""
+        self.update_dots()
+        self.error.set_text("Wrong PIN")
+        self.GLib.timeout_add(900, self.clear_error)
+        return False
+
+    def clear_error(self):
+        if not self._checking and self.pin == "":
+            self.error.set_text("")
+        return False
+
+
+def main():
+    global PIN_FILE, PID_FILE
+    parser = argparse.ArgumentParser(description="ipad-work touch PIN lock")
+    parser.add_argument("--check", metavar="PIN", help="verify a PIN and exit")
+    parser.add_argument("--hash", metavar="PIN", help="print a hash for /etc/ipad-work/pin")
+    parser.add_argument("--pin-file", default=PIN_FILE)
+    parser.add_argument("--pid-file", default=PID_FILE)
+    args = parser.parse_args()
+
+    PIN_FILE = args.pin_file
+    PID_FILE = args.pid_file
+
+    if args.hash is not None:
+        print(make_hash(args.hash))
+        return 0
+    if args.check is not None:
+        ok, why = verify_pin(args.check, args.pin_file)
+        print("ok" if ok else f"wrong: {why}")
+        return 0 if ok else 1
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        print("ipad-work-lock: no Wayland display (use --check for a headless test)", file=sys.stderr)
+        return 1
+    if pid_alive():
+        print("ipad-work-lock: already running", file=sys.stderr)
+        return 0
+    os.environ.setdefault("GSK_RENDERER", "cairo")
+    write_pid()
+    atexit.register(lambda: set_waybar_hidden(False))
+    return LockApp(args.pin_file).run(sys.argv[:1])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

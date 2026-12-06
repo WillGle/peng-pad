@@ -1,0 +1,7 @@
+* { font-family: "DejaVu Sans", sans-serif; font-size: 15px; min-height: 0; }
+window#waybar { background: #142620; color: #dfede5; }
+#custom-apps, #custom-term { padding: 0 14px; margin: 4px; background: #2b5147; border-radius: 6px; }
+#clock { font-size: 18px; font-weight: bold; padding: 0 8px; }
+#battery, #network { padding: 0 6px; }
+
+#custom-bright-down, #custom-bright-up, #custom-lock { padding: 0 6px; }

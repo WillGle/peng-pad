@@ -1,0 +1,21 @@
+[Match]
+Name=usb0
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+Address=172.16.42.1/30
+ConfigureWithoutCarrier=yes
+DHCP=no
+DHCPServer=yes
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+
+[DHCPServer]
+# 172.16.42.1 is reserved for the tablet.
+PoolOffset=2
+PoolSize=1
+EmitRouter=no
+EmitDNS=no
+EmitNTP=no

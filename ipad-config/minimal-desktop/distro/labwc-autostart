@@ -1,0 +1,41 @@
+#!/bin/sh
+# ipad-work minimal session: bar, OSK, notifications, terminal.
+# No qs/Quickshell. PID files keep teardown scoped to this session.
+DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ipad-work"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
+mkdir -p "$DIR/waybar" "$STATE" "$XDG_RUNTIME_DIR"
+
+# Native panel is 1536x2048; scale 2 gives a 768x1024 logical desktop.
+OUT="$(wlr-randr 2>/dev/null | awk '/^[^ ]/ {print $1; exit}')"
+if [ -n "$OUT" ]; then
+  wlr-randr --output "$OUT" --scale 2 >"$STATE/display.log" 2>&1 || true
+fi
+
+# Rotation follows the accelerometer through iio-sensor-proxy.
+if [ -x /usr/libexec/ipad-work/rotate-output ]; then
+  /usr/libexec/ipad-work/rotate-output >"$STATE/rotation.log" 2>&1 &
+  echo $! >"$DIR/rotation.pid"
+fi
+
+waybar -c "$DIR/waybar/config" -s "$DIR/waybar/style.css" >"$STATE/waybar.log" 2>&1 &
+echo $! >"$DIR/waybar.pid"
+
+mako >"$STATE/mako.log" 2>&1 &
+echo $! >"$DIR/mako.pid"
+
+# Audio: PipeWire + WirePlumber inside the dbus-run-session bus.
+pipewire >"$STATE/pipewire.log" 2>&1 &
+echo $! >"$DIR/pipewire.pid"
+wireplumber >"$STATE/wireplumber.log" 2>&1 &
+echo $! >"$DIR/wireplumber.pid"
+
+# Power button, side mute switch and volume keys. Owns gpio-keys so labwc
+# does not also react to them.
+if [ -x /usr/libexec/ipad-work/ipad-work-powerd ]; then
+  /usr/libexec/ipad-work/ipad-work-powerd >"$STATE/powerd.log" 2>&1 &
+  echo $! >"$DIR/powerd.pid"
+fi
+
+foot -c "$DIR/foot.ini" --app-id=thinclient -e \
+  tmux -L minimal new -A -s main >"$STATE/foot.log" 2>&1 &
+echo $! >"$DIR/foot.pid"

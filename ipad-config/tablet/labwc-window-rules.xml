@@ -1,0 +1,12 @@
+<labwc_config>
+  <keyboard>
+    <keybind key="W-Tab"><action name="NextWindowImmediate"/></keybind>
+  </keyboard>
+  <windowRules>
+    <windowRule identifier="firefox"><action name="Maximize"/></windowRule>
+    <windowRule identifier="org.gnome.Evince"><action name="Maximize"/></windowRule>
+    <windowRule identifier="thunar"><action name="Maximize"/></windowRule>
+    <windowRule identifier="org.xfce.mousepad"><action name="Maximize"/></windowRule>
+    <windowRule identifier="org.xfce.ristretto"><action name="Maximize"/></windowRule>
+  </windowRules>
+</labwc_config>

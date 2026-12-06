@@ -1,0 +1,24 @@
+#!/bin/bash
+# Scale the single built-in panel of an iPad, iPhone or iPod touch, accepting
+# both current/preferred flag lists.
+# Never change its timing or force the VM's Virtual-1 mode.
+# The scale is the one omarchy-hyprland-monitor-persist saved for this output
+# (upstream Omarchy's monitors/settings file, scale in the third field, the
+# output last), else the one iOS gives that panel (omarchy-panel-scale).
+set -euo pipefail
+state=$(wlr-randr)
+mapfile -t outputs < <(awk '/^[^[:space:]]/ {print $1}' <<< "$state")
+mode=$(awk '/^[[:space:]]+[0-9]+x[0-9]+ px, .*current/ {print $1; exit}' <<< "$state")
+if (( ${#outputs[@]} != 1 )) || ! grep -q '  Enabled: yes' <<< "$state" ||
+   ! scale=$(omarchy-panel-scale "${mode:-none}" 2>/dev/null); then
+  echo 'Native single-panel mode not established; left scale unchanged' >&2
+  exit 0
+fi
+settings="${XDG_STATE_HOME:-${HOME:-}/.local/state}/omarchy/monitors/settings"
+if [[ -r $settings ]]; then
+  saved=$(awk -F'\t' -v output="${outputs[0]}" '$NF == output { scale = $3 } END { print scale }' "$settings")
+  if [[ $saved =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v s="$saved" 'BEGIN { exit !(s >= 1 && s <= 4) }'; then
+    scale=$saved
+  fi
+fi
+wlr-randr --output "${outputs[0]}" --scale "$scale"

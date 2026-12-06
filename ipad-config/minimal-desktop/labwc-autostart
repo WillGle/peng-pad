@@ -1,0 +1,25 @@
+#!/bin/sh
+# Minimal VT2 desktop autostart: bar, OSK, notifications, terminal.
+# PID files let the test harness tear down only this VT2 session.
+DIR=/tmp/ipad-work
+mkdir -p "$DIR/waybar"
+rm -f "$DIR/waybar.pid" "$DIR/foot.pid" "$DIR/wvkbd-vt2.pid" "$DIR/mako.pid"
+
+(sleep 1; wlr-randr --output Unknown-1 --scale 2) &
+waybar -c "$DIR/waybar/config" -s "$DIR/waybar/style.css" &
+echo $! >"$DIR/waybar.pid"
+
+/usr/share/omarchy/trials/wvkbd-mobintl-v0.20-font18-special15-state --hidden --no-popup \
+  -H 270 -L 220 --bg 142620 --fg 203b31 --fg-sp 2b5147 --press 8bcbb1 --press-sp 8bcbb1 \
+  --text dfede5 --text-sp f0faf4 &
+echo $! >"$DIR/wvkbd-vt2.pid"
+
+# VT1 already owns org.freedesktop.Notifications on the shared session bus.
+# Start mako only when no daemon is present (the final single-session distro).
+if ! pgrep -x mako >/dev/null 2>&1; then
+  mako >"$DIR/mako.log" 2>&1 &
+  echo $! >"$DIR/mako.pid"
+fi
+
+foot -c "$DIR/foot.ini" --app-id=thinclient -e tmux -L minimal new -A -s main &
+echo $! >"$DIR/foot.pid"

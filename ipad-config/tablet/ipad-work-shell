@@ -1,0 +1,235 @@
+#!/usr/bin/python3
+"""Touch dock and app launcher for the ipad-work Wayland session."""
+import os
+import shutil
+import subprocess
+
+
+def gesture_action(dx, dy):
+    if abs(dy) < 36 or abs(dy) < 1.4 * abs(dx):
+        return None
+    return "show" if dy < 0 else "hide"
+
+
+APPS = (
+    ("Browse", "web-browser-symbolic", ("firefox",)),
+    ("Read", "accessories-dictionary-symbolic", ("evince",)),
+    ("Files", "system-file-manager-symbolic", ("thunar",)),
+    ("Notes", "accessories-text-editor-symbolic", ("mousepad",)),
+    ("Photos", "image-x-generic-symbolic", ("ristretto",)),
+    ("Terminal", "utilities-terminal-symbolic", ("foot",)),
+)
+
+CSS = b"""
+window { background: #132622; color: #eef8f4; }
+.dock button { min-height: 44px; min-width: 72px; }
+.handle { background: #3a5b52; border: 0; border-radius: 12px; }
+.apps button { min-height: 68px; min-width: 96px; padding: 8px; }
+button { border-radius: 12px; }
+"""
+
+
+def main():
+    from ctypes import CDLL
+
+    # Load layer-shell before GTK loads libwayland-client.
+    CDLL("libgtk4-layer-shell.so.0")
+    import gi
+
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gtk4LayerShell", "1.0")
+    from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
+
+    app = Gtk.Application(application_id="org.ipadwork.TabletShell")
+
+    def activate(_app):
+        def layer_window(anchors, namespace):
+            window = Gtk.ApplicationWindow(application=app, decorated=False)
+            Layer.init_for_window(window)
+            Layer.set_namespace(window, namespace)
+            Layer.set_layer(window, Layer.Layer.TOP)
+            for edge in anchors:
+                Layer.set_anchor(window, edge, True)
+            return window
+
+        def run(command):
+            try:
+                subprocess.Popen(command, start_new_session=True)
+            except OSError as err:
+                print(f"{command[0]}: {err}", flush=True)
+
+        def button(label, callback, icon=None):
+            widget = Gtk.Button()
+            if icon:
+                content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                image = Gtk.Image.new_from_icon_name(icon)
+                image.set_pixel_size(28)
+                content.append(image)
+                content.append(Gtk.Label(label=label))
+                widget.set_child(content)
+            else:
+                widget.set_label(label)
+            widget.connect("clicked", callback)
+            return widget
+
+        def drag(widget):
+            gesture = Gtk.GestureDrag()
+
+            def drag_end(_gesture, dx, dy):
+                action = gesture_action(dx, dy)
+                if action:
+                    home.set_visible(action == "show")
+            gesture.connect("drag-end", drag_end)
+            widget.add_controller(gesture)
+
+        def launch(command):
+            home.set_visible(False)
+            run(command)
+
+        def wifi(_button):
+            def scan_done(process, result):
+                try:
+                    _ok, output, _err = process.communicate_utf8_finish(result)
+                except GLib.Error:
+                    title.set_label("Could not scan for Wi-Fi")
+                    return
+                while child := networks.get_first_child():
+                    networks.remove(child)
+                names = list(dict.fromkeys(line for line in output.splitlines() if line))
+                title.set_label("Select a Wi-Fi network" if names else "No networks found")
+                for name in names:
+                    networks.append(button(name, lambda _btn, ssid=name: connect(ssid)))
+
+            def connect(ssid):
+                title.set_label(ssid)
+                scroll.set_visible(False)
+                credentials.set_visible(True)
+                password.set_text("")
+                password.grab_focus()
+
+                def response(_button):
+                    credentials.set_visible(False)
+                    scroll.set_visible(True)
+                    secret = password.get_text()
+                    password.set_text("")
+                    title.set_label(f"Connecting to {ssid}…")
+                    process = Gio.Subprocess.new(
+                        ["nmcli", "--ask", "--wait", "25", "device", "wifi", "connect", ssid],
+                        Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE
+                        | Gio.SubprocessFlags.STDERR_SILENCE,
+                    )
+
+                    def finished(proc, result):
+                        try:
+                            proc.communicate_utf8_finish(result)
+                            success = proc.get_successful()
+                        except GLib.Error:
+                            success = False
+                        title.set_label(f"Connected to {ssid}" if success else f"Could not connect to {ssid}")
+
+                    process.communicate_utf8_async(secret + "\n", None, finished)
+
+                if connection_handlers:
+                    connect_button.disconnect(connection_handlers.pop())
+                connection_handlers.append(connect_button.connect("clicked", response))
+
+            def scan(_button=None):
+                credentials.set_visible(False)
+                scroll.set_visible(True)
+                title.set_label("Scanning for Wi-Fi…")
+                Gio.Subprocess.new(["nmcli", "-t", "--escape", "no", "-f", "SSID",
+                                    "device", "wifi", "list", "--rescan", "yes"],
+                                   Gio.SubprocessFlags.STDOUT_PIPE).communicate_utf8_async(
+                                       None, None, scan_done)
+
+            window = layer_window((Layer.Edge.TOP, Layer.Edge.BOTTOM, Layer.Edge.LEFT, Layer.Edge.RIGHT),
+                                  "ipad-work-wifi")
+            Layer.set_keyboard_mode(window, Layer.KeyboardMode.ON_DEMAND)
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                              margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
+            title = Gtk.Label(label="Wi-Fi")
+            networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            scroll = Gtk.ScrolledWindow(vexpand=True)
+            scroll.set_child(networks)
+            content.append(title)
+            content.append(scroll)
+            credentials = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, vexpand=True)
+            password = Gtk.PasswordEntry(placeholder_text="Wi-Fi password (if required)", show_peek_icon=True)
+            connect_button = Gtk.Button(label="Connect")
+            connection_handlers = []
+            credentials.append(password)
+            credentials.append(connect_button)
+            credentials.set_visible(False)
+            content.append(credentials)
+            content.append(button("Refresh", scan))
+            def connection_settings(_button):
+                window.destroy()
+                launch(("nm-connection-editor",))
+
+            content.append(button("Connection settings", connection_settings))
+            content.append(button("Keyboard", lambda _btn: keyboard()))
+            content.append(button("Close", lambda _btn: window.destroy()))
+            window.set_child(content)
+            window.present()
+            scan()
+
+        def keyboard():
+            config = os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
+            run((os.path.join(config, "ipad-work", "kbd-toggle.sh"),))
+
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        home = layer_window((Layer.Edge.TOP, Layer.Edge.LEFT, Layer.Edge.RIGHT, Layer.Edge.BOTTOM),
+                            "ipad-work-home")
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
+                        margin_top=20, margin_bottom=20, margin_start=20, margin_end=20)
+        panel.append(Gtk.Label(label="ipad-work"))
+        tiles = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=12,
+                            row_spacing=12, min_children_per_line=2, max_children_per_line=3)
+        tiles.add_css_class("apps")
+        for label, icon, command in APPS:
+            app_button = button(label, lambda _btn, cmd=command: launch(cmd), icon)
+            app_button.set_sensitive(shutil.which(command[0]) is not None)
+            tiles.append(app_button)
+        panel.append(tiles)
+
+        controls = Gtk.Box(spacing=10, homogeneous=True)
+        controls.append(button("Wi-Fi", wifi))
+        controls.append(button("Dim", lambda _btn: run(("brightnessctl", "-n", "5", "set", "10%-"))))
+        controls.append(button("Brighter", lambda _btn: run(("brightnessctl", "set", "+10%"))))
+        controls.append(button("Lock", lambda _btn: launch(("ipad-work-lock",))))
+        panel.append(controls)
+        panel.append(button("Resume app", lambda _btn: home.set_visible(False)))
+        home.set_child(panel)
+        drag(panel)
+
+        dock = layer_window((Layer.Edge.BOTTOM, Layer.Edge.LEFT, Layer.Edge.RIGHT), "ipad-work-dock")
+        Layer.auto_exclusive_zone_enable(dock)
+        bar = Gtk.Box(spacing=8, margin_start=12, margin_end=12, margin_top=4, margin_bottom=4)
+        bar.add_css_class("dock")
+        bar.append(button("Home", lambda _btn: home.set_visible(not home.get_visible())))
+        handle = Gtk.Label(label="━━", hexpand=True)
+        handle.add_css_class("handle")
+        drag(handle)
+        bar.append(handle)
+
+        def next_app(_button):
+            home.set_visible(False)
+            run(("wtype", "-M", "logo", "-k", "Tab", "-m", "logo"))
+
+        bar.append(button("Switch", next_app))
+        bar.append(button("Keyboard", lambda _btn: keyboard()))
+        dock.set_child(bar)
+        dock.present()
+        home.present()
+
+    app.connect("activate", activate)
+    app.run(None)
+
+
+if __name__ == "__main__":
+    main()

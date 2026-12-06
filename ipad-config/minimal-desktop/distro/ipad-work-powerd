@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""Power, volume and mute handling for the ipad-work labwc session.
+
+The iPad's gpio-keys device carries KEY_POWER, KEY_MUTE, KEY_VOLUMEUP and
+KEY_VOLUMEDOWN. The daemon owns that device (EVIOCGRAB) so labwc does not
+also act on the side switch or the power key.
+
+  power, short press  lock with ipad-work-lock
+  power, held 2 s     power off through doas
+  mute switch         PipeWire default sink follows the switch
+  volume keys         PipeWire default sink +-5 %
+
+Other keyboards with a Mute key are followed without being grabbed.
+
+Usage: ipad-work-powerd [--dry-run] [--device /dev/input/eventN] [--list]
+"""
+import argparse
+import fcntl
+import os
+import random
+import select
+import struct
+import subprocess
+import sys
+import time
+
+EV_SYN = 0
+EV_KEY = 1
+KEY_MUTE = 113
+KEY_VOLUMEDOWN = 114
+KEY_VOLUMEUP = 115
+KEY_POWER = 116
+KEY_HOMEPAGE = 172
+EVENT = struct.Struct("llHHi")
+KEY_BYTES = 96
+POWER_HOLD = 2.0
+MUTE_SETTLE = 0.25
+SCAN_SECONDS = 2.0
+VOLUME_STEP = "5%"
+WANTED = (KEY_POWER, KEY_MUTE, KEY_VOLUMEUP, KEY_VOLUMEDOWN)
+RETRY_ATTEMPTS = 3
+RETRY_BASE = 0.25
+RETRY_CAP = 2.0
+RETRY_JITTER = 0.20
+
+
+def _ioc(direction, type_, nr, size):
+    return (direction << 30) | (size << 16) | (type_ << 8) | nr
+
+
+def EVIOCGNAME(length):
+    return _ioc(2, ord("E"), 0x06, length)
+
+
+def EVIOCGBIT(event, length):
+    return _ioc(2, ord("E"), 0x20 + event, length)
+
+
+def EVIOCGKEY(length):
+    return _ioc(2, ord("E"), 0x18, length)
+
+
+EVIOCGRAB = _ioc(1, ord("E"), 0x90, 4)
+
+
+def has_bit(bitmap, code):
+    return bool(bitmap[code // 8] >> (code % 8) & 1)
+
+
+def read_name(fd):
+    buf = bytearray(256)
+    try:
+        fcntl.ioctl(fd, EVIOCGNAME(len(buf)), buf, True)
+    except OSError:
+        return ""
+    return bytes(buf).split(b"\0", 1)[0].decode("utf-8", "replace")
+
+
+def read_keys(fd):
+    buf = bytearray(KEY_BYTES)
+    try:
+        fcntl.ioctl(fd, EVIOCGBIT(EV_KEY, len(buf)), buf, True)
+    except OSError:
+        return b""
+    return bytes(buf)
+
+
+def key_down(fd, code):
+    buf = bytearray(KEY_BYTES)
+    try:
+        fcntl.ioctl(fd, EVIOCGKEY(len(buf)), buf, True)
+    except OSError:
+        return False
+    return has_bit(buf, code)
+
+
+def log(*args):
+    print("ipad-work-powerd:", *args, file=sys.stderr, flush=True)
+
+
+def retry_delay(attempt, base=RETRY_BASE, cap=RETRY_CAP, jitter=RETRY_JITTER, rng=None):
+    """Seconds to wait after failed attempt 0, 1, ... (exponential + jitter)."""
+    rng = rng or random
+    delay = min(cap, base * (2 ** attempt))
+    return max(0.0, min(cap, delay * (1.0 + rng.uniform(-jitter, jitter))))
+
+
+def retry_call(fn, attempts=RETRY_ATTEMPTS, base=RETRY_BASE, cap=RETRY_CAP,
+               jitter=RETRY_JITTER, sleep=time.sleep, rng=None, on_retry=None):
+    """Call fn until it returns true; sleep with backoff+jitter between tries."""
+    rng = rng or random.Random()
+    for attempt in range(attempts):
+        if fn():
+            return True
+        if attempt + 1 >= attempts:
+            return False
+        delay = retry_delay(attempt, base, cap, jitter, rng)
+        if on_retry is not None:
+            on_retry(attempt + 1, delay)
+        sleep(delay)
+    return False
+
+
+def run(argv, dry_run=False, timeout=5):
+    if dry_run:
+        log("dry-run:", " ".join(argv))
+        return 0
+    try:
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=timeout).returncode
+    except (OSError, subprocess.SubprocessError) as error:
+        log(argv[0] + ":", error)
+        return 1
+
+
+def run_retry(argv, dry_run=False, timeout=5, attempts=RETRY_ATTEMPTS):
+    def said(attempt, delay):
+        log("retry", " ".join(argv), f"attempt={attempt}", f"in={delay:.2f}s")
+    return retry_call(lambda: run(argv, dry_run, timeout) == 0,
+                      attempts=attempts, on_retry=said)
+
+
+def spawn_retry(argv, dry_run=False, attempts=RETRY_ATTEMPTS, rng=None, sleep=time.sleep):
+    """Start a long-lived process; retry only the launch, never duplicate it."""
+    if dry_run:
+        log("dry-run:", " ".join(argv))
+        return True
+    rng = rng or random.Random()
+    for attempt in range(attempts):
+        try:
+            subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+            return True
+        except OSError as error:
+            log(argv[0] + ":", error)
+            if attempt + 1 >= attempts:
+                return False
+            delay = retry_delay(attempt, rng=rng)
+            log("retry", " ".join(argv), f"attempt={attempt + 1}", f"in={delay:.2f}s")
+            sleep(delay)
+    return False
+
+
+class Device:
+    def __init__(self, path, fd, name, keys, switch):
+        self.path = path
+        self.fd = fd
+        self.name = name
+        self.keys = keys
+        self.switch = switch
+        self.grabbed = False
+        self.mute_due = 0.0
+        self.mute_applied = None
+        self.power_down = None
+
+
+class Daemon:
+    def __init__(self, dry_run=False, only=None, grab=True):
+        self.dry_run = dry_run
+        self.only = only
+        self.grab = grab
+        self.devices = {}
+        self.running = True
+        self.next_scan = 0.0
+
+    def scan(self):
+        now = time.monotonic()
+        if now < self.next_scan:
+            return
+        self.next_scan = now + SCAN_SECONDS
+        paths = [self.only] if self.only else sorted(
+            (os.path.join("/dev/input", name) for name in os.listdir("/dev/input")
+             if name.startswith("event")),
+            key=lambda path: (len(path), path),
+        )
+        for path in paths:
+            if path in self.devices or not os.path.exists(path):
+                continue
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError as error:
+                log(path + ":", error)
+                continue
+            name = read_name(fd)
+            keys = read_keys(fd)
+            if not any(has_bit(keys, code) for code in WANTED):
+                os.close(fd)
+                continue
+            switch = name == "gpio-keys" or name.startswith("gpio-keys")
+            device = Device(path, fd, name, keys, switch)
+            if self.grab and switch:
+                try:
+                    fcntl.ioctl(fd, EVIOCGRAB, 1)
+                    device.grabbed = True
+                except OSError as error:
+                    log(path + ": cannot grab:", error)
+            self.devices[path] = device
+            log("following", path, f"({name})", "switch" if switch else "keyboard")
+            if switch:
+                device.mute_due = now + 1.0
+
+    def close(self):
+        for device in self.devices.values():
+            if device.grabbed:
+                try:
+                    fcntl.ioctl(device.fd, EVIOCGRAB, 0)
+                except OSError:
+                    pass
+            try:
+                os.close(device.fd)
+            except OSError:
+                pass
+        self.devices.clear()
+
+    def set_mute(self, muted):
+        run_retry(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0"],
+                  self.dry_run)
+
+    def toggle_mute(self):
+        run_retry(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"], self.dry_run)
+
+    def volume(self, delta):
+        run_retry(["wpctl", "set-volume", "--limit", "1.0", "@DEFAULT_AUDIO_SINK@",
+                   f"{VOLUME_STEP}{delta}"], self.dry_run)
+
+    def lock(self):
+        log("power: lock")
+        spawn_retry(["ipad-work-lock"], self.dry_run)
+
+    def poweroff(self):
+        log("power: off")
+        if not run_retry(["doas", "/sbin/poweroff"], self.dry_run, timeout=10,
+                         attempts=2):
+            run_retry(["/sbin/poweroff"], self.dry_run, timeout=10, attempts=1)
+
+    def handle(self, device, kind, code, value, now):
+        if kind != EV_KEY:
+            return
+        if code == KEY_POWER:
+            if value == 1:
+                device.power_down = now
+            elif value == 0 and device.power_down is not None:
+                held = now - device.power_down
+                device.power_down = None
+                (self.poweroff if held >= POWER_HOLD else self.lock)()
+        elif code == KEY_MUTE:
+            if device.switch:
+                if value in (0, 1):
+                    device.mute_due = now + MUTE_SETTLE
+            elif value == 1:
+                self.toggle_mute()
+        elif code == KEY_VOLUMEUP and value == 1:
+            self.volume("+")
+        elif code == KEY_VOLUMEDOWN and value == 1:
+            self.volume("-")
+        elif code == KEY_HOMEPAGE and value == 1:
+            self.lock()
+
+    def settle_mute(self, now):
+        for device in self.devices.values():
+            if not device.switch or now < device.mute_due or device.mute_due == 0.0:
+                continue
+            device.mute_due = 0.0
+            muted = key_down(device.fd, KEY_MUTE)
+            if muted != device.mute_applied:
+                device.mute_applied = muted
+                log("mute switch:", "silent" if muted else "ring")
+                self.set_mute(muted)
+
+    def run(self):
+        self.scan()
+        while self.running:
+            self.settle_mute(time.monotonic())
+            fds = [device.fd for device in self.devices.values()]
+            if not fds:
+                time.sleep(min(0.5, SCAN_SECONDS))
+                self.scan()
+                continue
+            try:
+                ready, _, _ = select.select(fds, [], [], 0.2)
+            except InterruptedError:
+                continue
+            for fd in ready:
+                device = next((d for d in self.devices.values() if d.fd == fd), None)
+                if device is None:
+                    continue
+                try:
+                    data = os.read(fd, EVENT.size * 16)
+                except OSError:
+                    continue
+                for at in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                    _, _, kind, code, value = EVENT.unpack_from(data, at)
+                    self.handle(device, kind, code, value, time.monotonic())
+            self.scan()
+        self.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="ipad-work power/volume/mute daemon")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--device", help="only this /dev/input/eventN")
+    parser.add_argument("--no-grab", action="store_true")
+    parser.add_argument("--list", action="store_true", help="list matching input devices")
+    args = parser.parse_args()
+
+    if args.list:
+        for name in sorted(os.listdir("/dev/input")):
+            if not name.startswith("event"):
+                continue
+            path = os.path.join("/dev/input", name)
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError as error:
+                print(path, error)
+                continue
+            keys = read_keys(fd)
+            found = [code for code in WANTED if has_bit(keys, code)]
+            print(path, read_name(fd), found)
+            os.close(fd)
+        return 0
+
+    daemon = Daemon(dry_run=args.dry_run, only=args.device, grab=not args.no_grab)
+    try:
+        daemon.run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        daemon.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

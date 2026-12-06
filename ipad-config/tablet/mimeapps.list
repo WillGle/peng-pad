@@ -1,0 +1,9 @@
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+application/pdf=org.gnome.Evince.desktop
+inode/directory=thunar.desktop
+text/plain=org.xfce.mousepad.desktop
+image/jpeg=org.xfce.ristretto.desktop
+image/png=org.xfce.ristretto.desktop

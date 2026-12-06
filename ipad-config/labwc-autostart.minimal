@@ -1,0 +1,42 @@
+#!/bin/sh
+# Minimal thin-client session for iPad Air 1 (j71), no Quickshell.
+# Labwc runs this once its socket is up. The compositor, touch, rotation,
+# brightness and on-screen keyboard are kept; qs is replaced by a full-screen
+# foot terminal running tmux. The full Omarchy session remains available as
+# ~/.config/labwc/autostart.full and can be restored with `session-mode full`.
+export OMARCHY_START_LOCKED=0
+export OMARCHY_PATH=/usr/share/omarchy
+export XDG_CURRENT_DESKTOP=labwc
+export XDG_SESSION_TYPE=wayland
+
+# Cursor idle-hide and clean overview state, as in the full session.
+/usr/libexec/omarchy-wtype -M alt -M logo h -m logo -m alt \
+    >"$XDG_RUNTIME_DIR/omarchy-startup-cursor.log" 2>&1 || true
+rm -f "$XDG_RUNTIME_DIR/omarchy-overview-open"
+
+# Hardware output timing, native scale, rotation, brightness, mute switch.
+/usr/libexec/arch-ipad-scale-output \
+    >"$XDG_RUNTIME_DIR/arch-ipad-display.log" 2>&1 || true
+/usr/libexec/arch-ipad-rotate-output \
+    >"$XDG_RUNTIME_DIR/arch-ipad-rotation.log" 2>&1 &
+systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+    >"$XDG_RUNTIME_DIR/arch-ipad-user-env.log" 2>&1
+/usr/libexec/arch-ipad-auto-brightness \
+    >"$XDG_RUNTIME_DIR/arch-ipad-auto-brightness.log" 2>&1 &
+/usr/libexec/omarchy-mute-switch \
+    >"$XDG_RUNTIME_DIR/omarchy-mute-switch.log" 2>&1 &
+
+# On-screen keyboard (wvkbd), independent of qs. Labwc's osk listener drives it.
+printf '0\n' >"$XDG_RUNTIME_DIR/omarchy-keyboard-visible"
+"$OMARCHY_PATH/bin/omarchy-keyboard" run \
+    >"$XDG_RUNTIME_DIR/omarchy-keyboard.log" 2>&1 &
+
+# Full-screen terminal; tmux keeps the session across terminal restarts.
+# A new tmux session starts with the dashboard and then an interactive shell.
+(
+    while :; do
+        foot --fullscreen --app-id=thinclient -e tmux new -A -s main \
+            '~/.local/bin/thin-dashboard; exec "${SHELL:-/bin/bash}" -i'
+        sleep 1
+    done
+) >"$XDG_RUNTIME_DIR/foot-thin.log" 2>&1 &

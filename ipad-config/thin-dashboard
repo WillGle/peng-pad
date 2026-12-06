@@ -1,0 +1,15 @@
+#!/bin/sh
+# Thin-client dashboard shown in the tmux pane.
+clear
+printf '\n'
+printf '  iPad Air 1  —  Orchard thin client\n'
+printf '  ----------------------------------\n'
+printf '  host    : %s\n' "$(uname -n)"
+printf '  wifi    : %s\n' "$(ip -4 -br addr show wlan0 2>/dev/null | awk '{print $3}')"
+printf '  battery : %s%% %s\n' \
+    "$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)" \
+    "$(cat /sys/class/power_supply/battery/status 2>/dev/null)"
+printf '  ssh     : ssh tablet@%s\n' \
+    "$(ip -4 -br addr show wlan0 2>/dev/null | awk '{print $3}' | cut -d/ -f1)"
+printf '  tmux    : main\n\n'
+printf '  Tap the screen to show the on-screen keyboard.\n\n'

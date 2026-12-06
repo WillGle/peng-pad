@@ -1,0 +1,27 @@
+#!/bin/sh
+# Only the compositor, touch shell, keyboard and existing session helpers
+# start at login. Applications start when selected.
+set -eu
+XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+state="${XDG_STATE_HOME:-$HOME/.local/state}/ipad-work"
+mkdir -p "$state" "$XDG_CONFIG_HOME/ipad-work"
+
+# Only halve the native iPad panel, not external displays or VM outputs.
+output=$(wlr-randr | awk '/^DSI-1 / {print $1; exit}')
+if [ -n "$output" ]; then
+    wlr-randr --output "$output" --scale 2 >>"$state/display.log" 2>&1 || true
+fi
+
+swaybg -c '#132622' &
+mako &
+if [ -x /usr/libexec/ipad-work/rotate-output ]; then
+    /usr/libexec/ipad-work/rotate-output >>"$state/rotation.log" 2>&1 &
+fi
+if [ -x /usr/libexec/ipad-work/ipad-work-powerd ]; then
+    /usr/libexec/ipad-work/ipad-work-powerd >>"$state/powerd.log" 2>&1 &
+fi
+
+wvkbd-mobintl --hidden -H 260 -L 200 >>"$state/keyboard.log" 2>&1 &
+printf '%s\n' "$!" >"$XDG_CONFIG_HOME/ipad-work/wvkbd.pid"
+printf '0\n' >"$XDG_CONFIG_HOME/ipad-work/wvkbd-visible"
+GSK_RENDERER=cairo /usr/libexec/ipad-work/ipad-work-shell >>"$state/shell.log" 2>&1 &

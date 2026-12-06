@@ -1,0 +1,21 @@
+#!/bin/sh
+# Switch the labwc session profile for the next session start.
+# The iPad's cold boot needs DFU, so prefer `session-mode minimal` followed by
+# a logout/reboot, or run `pkill labwc` and let greetd restart the session.
+set -eu
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/labwc"
+case "${1:-}" in
+    minimal)
+        cp "$CONF/autostart.minimal" "$CONF/autostart"
+        echo "next session: minimal (labwc + foot + tmux)"
+        ;;
+    full)
+        cp "$CONF/autostart.full" "$CONF/autostart"
+        echo "next session: full Omarchy (qs)"
+        ;;
+    *)
+        echo "usage: session-mode minimal|full" >&2
+        exit 2
+        ;;
+esac
+echo "restart the session to apply: pkill labwc (greetd restarts it)"

@@ -1,0 +1,71 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 52,
+  "spacing": 8,
+  "modules-left": [
+    "custom/apps",
+    "custom/term",
+    "custom/kbd"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "battery",
+    "network",
+    "cpu",
+    "memory",
+    "custom/bright-down",
+    "custom/bright-up"
+  ],
+  "custom/apps": {
+    "format": " APPS ",
+    "on-click": "fuzzel",
+    "tooltip": false
+  },
+  "custom/term": {
+    "format": " TERM ",
+    "on-click": "foot",
+    "tooltip": false
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip": false
+  },
+  "battery": {
+    "format": "{capacity}%",
+    "tooltip": false
+  },
+  "network": {
+    "format-wifi": "WiFi {essid}",
+    "format-ethernet": "USB",
+    "format-disconnected": "off",
+    "tooltip": false
+  },
+  "cpu": {
+    "format": "CPU {usage}%",
+    "interval": 2,
+    "tooltip": false
+  },
+  "memory": {
+    "format": "RAM {used:0.0f}G",
+    "interval": 2,
+    "tooltip": false
+  },
+  "custom/kbd": {
+    "format": " KBD ",
+    "on-click": "/tmp/ipad-work/kbd-toggle.sh",
+    "tooltip": false
+  },
+  "custom/bright-down": {
+    "format": " B- ",
+    "on-click": "brightnessctl set 10%-",
+    "tooltip": false
+  },
+  "custom/bright-up": {
+    "format": " B+ ",
+    "on-click": "brightnessctl set +10%",
+    "tooltip": false
+  }
+}

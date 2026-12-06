@@ -1,0 +1,65 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 52,
+  "spacing": 8,
+  "modules-left": [
+    "custom/apps",
+    "custom/term",
+    "custom/kbd"
+  ],
+  "modules-center": [],
+  "modules-right": [
+    "clock",
+    "battery",
+    "network",
+    "custom/bright-down",
+    "custom/bright-up",
+    "custom/lock"
+  ],
+  "custom/apps": {
+    "format": " APPS ",
+    "on-click": "fuzzel",
+    "tooltip": false
+  },
+  "custom/term": {
+    "format": " TERM ",
+    "on-click": "foot",
+    "tooltip": false
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip": false
+  },
+  "battery": {
+    "format": "{capacity}%",
+    "tooltip": false
+  },
+  "network": {
+    "format-wifi": "WiFi {essid}",
+    "format-ethernet": "USB",
+    "format-disconnected": "off",
+    "tooltip": false
+  },
+  "custom/kbd": {
+    "format": " KBD ",
+    "on-click": "$HOME/.config/ipad-work/kbd-toggle.sh",
+    "tooltip": false
+  },
+  "custom/bright-down": {
+    "format": " B- ",
+    "on-click": "brightnessctl set 10%-",
+    "tooltip": false
+  },
+  "custom/bright-up": {
+    "format": " B+ ",
+    "on-click": "brightnessctl set +10%",
+    "tooltip": false
+  },
+  "custom/lock": {
+    "format": " LOCK ",
+    "on-click": "ipad-work-lock",
+    "on-click-right": "swaylock -f",
+    "tooltip": false
+  }
+}
