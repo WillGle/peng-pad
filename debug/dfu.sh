@@ -28,6 +28,16 @@ else
   debug_fail "DFU node is not writable: $node"
   debug_info "check rule 70 in /run/udev and /etc/udev (./debug/udev.sh)"
 fi
+# A failed pwn leaves the BootROM USB stack unconfigured: the device still
+# lists as 1227 but has no bConfigurationValue, and tools such as checkra1n
+# wait for a DFU device they can never open. Only a power cycle clears it.
+cfg=$(cat "$d/bConfigurationValue" 2>/dev/null || true)
+if [ -z "$cfg" ]; then
+  debug_fail "DFU is enumerated but unconfigured (no bConfigurationValue)"
+  debug_action "power the iPad off 10-15 s and enter DFU from off; do not run an exploit on this state"
+else
+  debug_info "DFU configured: bConfigurationValue=$cfg"
+fi
 
 if host_mfi_bound "$d"; then
   debug_warn "apple_mfi_fastcharge is bound to $(basename "$d")"
