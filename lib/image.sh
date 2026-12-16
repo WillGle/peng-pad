@@ -6,7 +6,16 @@
 # booted on the iPad. There is deliberately no low-memory fallback: silently
 # booting a different image invalidates the run.
 
-LAB_BUILD=${LAB_BUILD:-$(dirname "$ROOT")/build}
+# Default to build/ inside this repo. Older checkpoints used a sibling
+# ../build directory from before the rename; fall back to it only when the
+# repo copy is missing and the old path exists.
+if [ -z "${LAB_BUILD:-}" ]; then
+  if [ -f "$ROOT/build/arch-distro/out/ipad-work-arch-disk-v3.img" ]; then
+    LAB_BUILD="$ROOT/build"
+  else
+    LAB_BUILD="$(dirname "$ROOT")/build"
+  fi
+fi
 VERIFIED_IMAGE=${VERIFIED_IMAGE:-$LAB_BUILD/arch-distro/out/ipad-work-arch-disk-v3.img}
 VERIFIED_SUMS=${VERIFIED_SUMS:-$LAB_BUILD/arch-distro/out/SHA256SUMS-v3}
 VERIFIED_IMAGE_BYTES=32000000000
