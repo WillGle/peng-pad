@@ -3,7 +3,7 @@ import runpy
 import unittest
 from pathlib import Path
 
-SHELL = Path(__file__).resolve().parents[1] / "ipad-config/tablet/ipad-work-shell"
+SHELL = Path(__file__).resolve().parents[1] / "ipad-config/legacy/tablet/ipad-work-shell"
 gesture_action = runpy.run_path(str(SHELL))["gesture_action"]
 
 

@@ -46,7 +46,7 @@ host_python=$(readlink -f "$(command -v python3)")
 docker run --rm --privileged \
     --env "HOST_PYTHON=$host_python" \
     --volume "$stage:/work" \
-    --volume "$workspace/ipad-config/tablet:/src:ro" \
+    --volume "$workspace/ipad-config/legacy/tablet:/src:ro" \
     --volume /nix/store:/nix/store:ro \
     --volume "$qemu:/qemu-aarch64:ro" \
     archlinux:latest /bin/bash /src/provision-rootfs.sh

@@ -44,14 +44,14 @@ echo "host=$HOST renderer=$R hold=${HOLD}s mode=$MODE run=$RUNID"
 
 # Push the minimal desktop configs.
 "${SSH[@]}" 'mkdir -p /tmp/ipad-work/waybar /tmp/labwc-test-config/labwc'
-"${SSH[@]}" 'cat > /tmp/ipad-work/waybar/config' <"$ROOT/ipad-config/minimal-desktop/waybar-config.json"
-"${SSH[@]}" 'cat > /tmp/ipad-work/waybar/style.css' <"$ROOT/ipad-config/minimal-desktop/waybar-style.css"
-"${SSH[@]}" 'cat > /tmp/labwc-test-config/labwc/rc.xml' <"$ROOT/ipad-config/minimal-desktop/labwc-rc.xml"
-"${SSH[@]}" 'cat > /tmp/labwc-test-config/labwc/autostart' <"$ROOT/ipad-config/minimal-desktop/labwc-autostart"
+"${SSH[@]}" 'cat > /tmp/ipad-work/waybar/config' <"$ROOT/ipad-config/desktop/minimal-desktop/waybar-config.json"
+"${SSH[@]}" 'cat > /tmp/ipad-work/waybar/style.css' <"$ROOT/ipad-config/desktop/minimal-desktop/waybar-style.css"
+"${SSH[@]}" 'cat > /tmp/labwc-test-config/labwc/rc.xml' <"$ROOT/ipad-config/desktop/minimal-desktop/labwc-rc.xml"
+"${SSH[@]}" 'cat > /tmp/labwc-test-config/labwc/autostart' <"$ROOT/ipad-config/desktop/minimal-desktop/labwc-autostart"
 "${SSH[@]}" 'chmod +x /tmp/labwc-test-config/labwc/autostart'
-"${SSH[@]}" 'cat > /tmp/ipad-work/kbd-toggle.sh' <"$ROOT/ipad-config/minimal-desktop/kbd-toggle.sh"
+"${SSH[@]}" 'cat > /tmp/ipad-work/kbd-toggle.sh' <"$ROOT/ipad-config/desktop/minimal-desktop/kbd-toggle.sh"
 "${SSH[@]}" 'chmod +x /tmp/ipad-work/kbd-toggle.sh'
-"${SSH[@]}" 'cat > /tmp/ipad-work/foot.ini' <"$ROOT/ipad-config/foot.ini"
+"${SSH[@]}" 'cat > /tmp/ipad-work/foot.ini' <"$ROOT/ipad-config/desktop/foot.ini"
 if ! "${SSH[@]}" 'foot -C -c /tmp/ipad-work/foot.ini' >/dev/null 2>&1; then
   echo "foot.ini failed validation on the iPad" >&2
   exit 2

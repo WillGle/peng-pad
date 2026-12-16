@@ -26,7 +26,7 @@ cd -- "$stage"
 cp --reflink=auto --sparse=always -- "$root" root.ext4
 chmod u+rw root.ext4
 cp -- "$packages" packages.txt
-install -m 0644 -- "$workspace/ipad-config/arch-offline/"{10-usb0.network,70-ipad-work-usb-serial.rules} .
+install -m 0644 -- "$workspace/ipad-config/system/arch-offline/"{10-usb0.network,70-ipad-work-usb-serial.rules} .
 
 network=/etc/systemd/network/10-usb0.network
 serial_rule=/etc/udev/rules.d/70-ipad-work-usb-serial.rules
@@ -57,7 +57,7 @@ done
 
 # Keep the disk image's systemd-managed audio and touch session. Drop the
 # separate wallpaper process and start the keyboard only when requested.
-desktop="$workspace/ipad-config/minimal-desktop/distro"
+desktop="$workspace/ipad-config/desktop/minimal-desktop/distro"
 tablet_home=/home/tablet
 autostart="$tablet_home/.config/labwc/autostart"
 debugfs -R "cat $autostart" root.ext4 > labwc-autostart
