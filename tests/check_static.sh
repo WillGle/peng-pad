@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Static repo checks. No hardware, no network, no USB.
+# Verifies the reorg: stage manifest, script index, doc links,
+# image default, and that binaries/secrets stay untracked.
+#
+#   ./tests/check_static.sh
+set -uo pipefail
+HERE=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+PASS=0; FAIL=0
+ok() { PASS=$((PASS+1)); printf 'ok - %s\n' "$1"; }
+not_ok() { FAIL=$((FAIL+1)); printf 'not ok - %s\n' "$1"; [ $# -gt 1 ] && printf '%s\n' "$2" | sed 's/^/#   /'; }
+
+# 1. Stage manifest: every row names a real stage script and debug script.
+rows=0
+while IFS=$'\t' read -r workflow name script _desc debug _rest; do
+  case "$workflow" in ''|'#'*) continue ;; esac
+  rows=$((rows+1))
+  [ -f "$ROOT/pipeline/stages/$script" ] \
+    && ok "stage $name script $script exists" \
+    || not_ok "stage $name script $script missing" "$ROOT/pipeline/stages/$script"
+  [ -f "$ROOT/$debug" ] \
+    && ok "stage $name debug $debug exists" \
+    || not_ok "stage $name debug $debug missing" "$ROOT/$debug"
+done < "$ROOT/pipeline/stages.tsv"
+[ "$rows" -eq 10 ] && ok "stages.tsv has 10 rows" || not_ok "stages.tsv has $rows rows, want 10"
+
+# 2. Script index: every helper is named in scripts/README.md.
+missing=0
+for f in "$ROOT"/scripts/*.sh "$ROOT"/scripts/*.py; do
+  base=$(basename "$f")
+  if grep -qF "$base" "$ROOT/scripts/README.md"; then
+    : # listed
+  else
+    not_ok "scripts/README.md missing entry" "$base"
+    missing=1
+  fi
+done
+[ "$missing" -eq 0 ] && ok "scripts/README.md lists every helper"
+grep -qF 'scripts/bin/orchard' "$ROOT/scripts/README.md" \
+  && ok "scripts/README.md mentions scripts/bin/orchard" \
+  || not_ok "scripts/README.md missing scripts/bin/orchard"
+
+# 3. Doc links: every relative *.md link resolves (history excluded by design).
+bad_links=0
+while IFS= read -r md; do
+  dir=$(dirname "$md")
+  while IFS= read -r link; do
+    case "$link" in http://*|https://*|mailto:*|'#'*) continue ;; esac
+    target=${link%%#*}
+    [ -n "$target" ] || continue
+    if [ ! -f "$dir/$target" ]; then
+      not_ok "broken doc link" "$md -> $target"
+      bad_links=1
+    fi
+  done < <(grep -oE '\]\([^)]*\.md[^)]*\)' "$md" 2>/dev/null | sed -E 's/^\]\((.*)\)$/\1/')
+done < <(find "$ROOT" -maxdepth 1 -name '*.md'; echo "$ROOT/docs/README.md" "$ROOT/docs"/AGENT-PROMPT-IPAD-BOOT.md "$ROOT/docs"/ARCH-DISTRO.md "$ROOT/docs"/BOOT-CHAIN.md "$ROOT/docs"/DEVICE.md "$ROOT/docs"/DFU-TO-OS.md "$ROOT/docs"/INSTALL-INTERNAL-SAFE.md "$ROOT/docs"/ROLLBACK-IPADOS.md "$ROOT/docs"/TEST-PLAN.md; echo "$ROOT/pipeline/README.md" "$ROOT/debug/README.md" "$ROOT/scripts/README.md" "$ROOT/ipad-config/README.md" "$ROOT/docs/history/README.md")
+[ "$bad_links" -eq 0 ] && ok "all current doc links resolve"
+
+# 4. Image default lives inside the repo.
+grep -qF '$ROOT/build' "$ROOT/lib/image.sh" \
+  && ok "lib/image.sh defaults to repo build/" \
+  || not_ok "lib/image.sh default is not repo-relative"
+
+# 5. Binaries and secrets stay out of git.
+tracked=$(git -C "$ROOT" ls-files -- '*.ipsw' '*.img' '*.ext4' 2>/dev/null)
+[ -z "$tracked" ] && ok "no disk images tracked by git" || not_ok "tracked images" "$tracked"
+secrets=$(git -C "$ROOT" ls-files -- 'secrets' 2>/dev/null)
+[ -z "$secrets" ] && ok "secrets/ untracked" || not_ok "secrets tracked" "$secrets"
+
+# 6. Stage map renders without hardware.
+if timeout 30 "$ROOT/pipeline/run.sh" --list >/dev/null 2>&1; then
+  ok "pipeline/run.sh --list works without hardware"
+else
+  not_ok "pipeline/run.sh --list failed without hardware"
+fi
+
+printf '\n# pass=%d fail=%d\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]

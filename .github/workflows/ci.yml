@@ -1,0 +1,58 @@
+# CI: validate the repo in stages, then build the validation report.
+#
+# Heavy artifacts (32 GB disk image, IPSW, Orchard file cache) are gitignored
+# and cannot be built on hosted runners, so CI builds the validation report
+# instead. The real image is rebuilt locally with scripts/rebuild-arch-offline.sh.
+#
+# Stages:
+#   1. syntax  - bash -n over every shell file, py_compile over helpers
+#   2. offline - throwaway-copy pipeline suite, no hardware
+#   3. static  - manifest, script index, doc links, image default, git hygiene
+#   4. build   - needs 1-3; assembles and uploads the validation report
+
+name: validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shell syntax
+        run: find pipeline lib debug scripts tests -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - name: python syntax
+        run: python3 -m py_compile scripts/*.py
+
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: offline pipeline suite
+        run: ./tests/test_pipeline.sh
+
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: repo consistency checks
+        run: ./tests/check_static.sh
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [syntax, offline, static]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build validation report
+        run: |
+          mkdir -p out
+          ./pipeline/run.sh --list > out/stage-map.txt
+          ./tests/check_static.sh | tee out/static-report.txt
+          echo "full disk image is not built in CI (needs pinned gitignored inputs)" > out/build-note.txt
+      - name: upload validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: out/
