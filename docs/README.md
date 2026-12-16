@@ -1,28 +1,31 @@
 # Documentation
 
-All current docs are in plain English. Historical notes keep their original
-language and live in [`history/`](history/) for evidence only.
-
-## Start here
+Start with the handoff. It has the current goal and the next step.
 
 | Document | What it answers |
 | --- | --- |
-| [Agent handoff](AGENT-PROMPT-IPAD-BOOT.md) | Current objective, live-state checks, exact next steps |
-| [DFU → OS](DFU-TO-OS.md) | One-page end-to-end runbook from off to a running system |
-| [Boot chain](BOOT-CHAIN.md) | How DFU → checkm8 → iBSS → m1n1 → Linux works on this iPad |
-| [Device](DEVICE.md) | Hardware facts, USB IDs, IP addresses, serial numbers |
-| [Internal install](INSTALL-INTERNAL-SAFE.md) | Gates, wipe, install, verification, rollback |
-| [Rollback](ROLLBACK-IPADOS.md) | Restoring iPadOS 12.5.8 with `idevicerestore` |
-| [Test plan](TEST-PLAN.md) | Offline, RAM-payload, and hardware tests |
-| [Arch distro](ARCH-DISTRO.md) | The self-built Arch image and how it is produced |
-| [Pipeline](../pipeline/README.md) | Operator commands for the staged boot/install chain |
-| [Debug](../debug/README.md) | Read-only scripts and the question each one answers |
+| [Agent handoff](AGENT-PROMPT-IPAD-BOOT.md) | Current goal, live state, next step |
+| [DFU → OS](DFU-TO-OS.md) | How to go from an off iPad to a running Linux |
+| [Boot chain](BOOT-CHAIN.md) | How DFU → checkm8 → iBSS → m1n1 → Linux works |
+| [Device](DEVICE.md) | Hardware facts, USB IDs, IP addresses |
+| [Internal install](INSTALL-INTERNAL-SAFE.md) | How to wipe and install to internal storage |
+| [Rollback](ROLLBACK-IPADOS.md) | How to restore iPadOS 12.5.8 |
+| [Test plan](TEST-PLAN.md) | Offline, guest, and hardware tests |
+| [Arch image](ARCH-DISTRO.md) | The self-built Arch image and how to rebuild it |
+| [Pipeline](../pipeline/README.md) | Commands for the boot and install chain |
+| [Debug](../debug/README.md) | Read-only checks and what each one tells you |
+| [Scripts](../scripts/README.md) | What each helper script does |
+| [iPad config](../ipad-config/README.md) | Which config folder goes where |
+
+Old notes stay in [`history/`](history/) as evidence. Do not follow them.
+They use old paths and old wording. New docs do not repeat them.
+
+Screenshots in `screenshots/` are old evidence from display and touch tests.
 
 ## Rules for new docs
 
-- Write in plain English: short sentences, active voice, no marketing.
-- One document, one job. Link instead of repeating.
-- State what was measured, on which hardware, and when. Separate offline
-  results from physical-device results.
-- Do not rewrite history in place. Add a new dated note or put the old file in
-  `history/`.
+- Write short sentences. Say what to do first.
+- One page, one job. Link instead of copying.
+- Say what was measured, on which machine, and when.
+- Keep device results separate from host-only results.
+- Do not edit history. Add a new dated file instead.
