@@ -27,10 +27,10 @@ RULE_71=/run/udev/rules.d/71-orchard-unbind-mfi.rules
 RULE_71_ETC=/etc/udev/rules.d/71-orchard-unbind-mfi.rules
 PASSWORD_FILE=${PASSWORD_FILE:-$ROOT/secrets/password.txt}
 PIN_FILE=${PIN_FILE:-$ROOT/secrets/pin.txt}
-ENGINE_WRAPPER=$ROOT/scripts/boot-ipad.sh
-INSTALL_SCRIPT=$ROOT/scripts/ibss-install-pty.sh
-WIPE_SCRIPT=$ROOT/scripts/wipe-asp0n1.sh
-ORCHARD_STABLE=$ROOT/scripts/orchard-stable.sh
+ENGINE_WRAPPER=$ROOT/scripts/core/boot-ipad.sh
+INSTALL_SCRIPT=$ROOT/scripts/core/ibss-install-pty.sh
+WIPE_SCRIPT=$ROOT/scripts/core/wipe-asp0n1.sh
+ORCHARD_STABLE=$ROOT/scripts/core/orchard-stable.sh
 
 # shellcheck source=../lib/notify.sh
 . "$ROOT/lib/notify.sh"
@@ -578,7 +578,7 @@ host_rule_install() {
     notify_info host "rule 70 already installed"
     return 0
   fi
-  "${SUDO[@]}" install -D -m 0644 "$ROOT/scripts/orchard-rule.users" "$RULE_70" || return 1
+  "${SUDO[@]}" install -D -m 0644 "$ROOT/scripts/core/orchard-rule.users" "$RULE_70" || return 1
   host_set RULE_INSTALLED 1
   "${SUDO[@]}" udevadm control --reload-rules 2>/dev/null || true
   "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
@@ -857,7 +857,7 @@ install_preflight() {
   fi
   [ "$context" = "running-guest" ] && args+=(--allow-orchard-disk)
   notify_step "$scope" "running install preflight (read-only)"
-  if "$ROOT/scripts/preflight-install.sh" "${args[@]}"; then
+  if "$ROOT/scripts/core/preflight-install.sh" "${args[@]}"; then
     notify_ok "$scope" "install preflight passed"
   else
     notify_fail "$scope" "install preflight failed; no destructive step was run"

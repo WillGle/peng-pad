@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # STAGE 20-boot — start the single boot engine and wait for 05ac:1014.
 # Responsibility: exactly one detached engine launch through the guarded
-# scripts/boot-ipad.sh wrapper, then wait for the m1n1/Orchard Linux gadget.
+# scripts/core/boot-ipad.sh wrapper, then wait for the m1n1/Orchard Linux gadget.
 # No wipe, no install, no second engine, no retry.
 set -uo pipefail
 PIPELINE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -87,7 +87,7 @@ command -v setsid >/dev/null 2>&1 || {
   exit 1
 }
 
-notify_step "$SCOPE" "starting scripts/boot-ipad.sh once (guarded wrapper -> engine)"
+notify_step "$SCOPE" "starting scripts/core/boot-ipad.sh once (guarded wrapper -> engine)"
 PIPELINE_ENGINE_CALL=1 \
 PIPELINE_ENGINE_STATUS_FILE="$statusfile" \
 PIPELINE_PROFILE_DEFERRED=1 \

@@ -153,7 +153,7 @@ assert_eq "six install stages" 6 "$install_count"
 run_cmd timeout 10 "$ROOT/pipeline/run.sh" --help
 assert_rc "pipeline --help exits 0" 0
 assert_contains "--help documents install" "run.sh install"
-run_cmd env -u PIPELINE_ENGINE_CALL -u PIPELINE_LOCK_HELD -u PIPELINE_STAGE_NAME "$ROOT/scripts/boot-ipad.sh"
+run_cmd env -u PIPELINE_ENGINE_CALL -u PIPELINE_LOCK_HELD -u PIPELINE_STAGE_NAME "$ROOT/scripts/core/boot-ipad.sh"
 assert_rc "boot-ipad.sh refuses direct use" 2
 
 ws=$(new_ws) || exit 1
@@ -377,11 +377,11 @@ ws=$(new_ws) || exit 1
 printf '#!/usr/bin/env bash\necho ENGINE-STUB\n' >"$ws/pipeline/engine/boot-engine.sh"
 chmod +x "$ws/pipeline/engine/boot-engine.sh"
 run_cmd env PIPELINE_ENGINE_CALL=1 PIPELINE_LOCK_HELD=1 PIPELINE_STAGE_NAME=20-boot \
-  "$ws/scripts/boot-ipad.sh"
+  "$ws/scripts/core/boot-ipad.sh"
 assert_rc "guarded wrapper runs the engine stub" 0
 assert_contains "guarded wrapper reaches the engine" "ENGINE-STUB"
 run_cmd env -u PIPELINE_LOCK_HELD PIPELINE_ENGINE_CALL=1 PIPELINE_STAGE_NAME=20-boot \
-  "$ws/scripts/boot-ipad.sh"
+  "$ws/scripts/core/boot-ipad.sh"
 assert_rc "wrapper refuses without lock proof" 2
 run_cmd env -u PIPELINE_LOCK_HELD bash "$ws/pipeline/stages/00-preflight.sh"
 assert_rc "stage script refuses direct execution" 2
@@ -429,7 +429,7 @@ grep -q 'patch_watch_line' "$ROOT/pipeline/stages/80-boot-installed.sh" &&
 grep -q 'host_apply_profile' "$ROOT/pipeline/stages/80-boot-installed.sh" &&
   ok "stage 80 re-applies the USB profile before launching" ||
   not_ok "stage 80 re-applies the USB profile before launching"
-if grep -v '^[[:space:]]*#' "$ROOT/pipeline/stages/80-boot-installed.sh" | grep -q 'scripts/boot-ipad.sh'; then
+if grep -v '^[[:space:]]*#' "$ROOT/pipeline/stages/80-boot-installed.sh" | grep -q 'scripts/core/boot-ipad.sh'; then
   not_ok "stage 80 never calls the boot wrapper"
 else
   ok "stage 80 never calls the boot wrapper"
@@ -450,7 +450,7 @@ grep -q 'host_apply_profile "${PROFILE:-baseline}"' "$ROOT/pipeline/stages/70-in
   grep -q 'PIPELINE_PROFILE_PREPARED=1' "$ROOT/pipeline/stages/70-install.sh" &&
   ok "stage 70 applies the USB profile before the installer" ||
   not_ok "stage 70 applies the USB profile before the installer"
-grep -q 'PIPELINE_PROFILE_PREPARED' "$ROOT/scripts/ibss-install-pty.sh" &&
+grep -q 'PIPELINE_PROFILE_PREPARED' "$ROOT/scripts/core/ibss-install-pty.sh" &&
   ok "the installer skips its own MFi cleanup when the profile is prepared" ||
   not_ok "the installer skips its own MFi cleanup when the profile is prepared"
 grep -qi 'do not unplug' "$ROOT/lib/patch.sh" &&
@@ -468,7 +468,7 @@ grep -q 'patch_watch_line replug' "$ROOT/pipeline/engine/boot-engine.sh" &&
 grep -q 'pipeline_kill_children' "$ROOT/pipeline/run.sh" &&
   grep -q 'pipeline_kill_children' "$ROOT/pipeline/stages/70-install.sh" &&
   grep -q '9>&-' "$ROOT/pipeline/stages/70-install.sh" &&
-  grep -q '9>&-' "$ROOT/scripts/ibss-install-pty.sh" &&
+  grep -q '9>&-' "$ROOT/scripts/core/ibss-install-pty.sh" &&
   grep -q '"$@" <&0 2>&1 | tee -a "$log" &' "$ROOT/pipeline/lib.sh" &&
   grep -q 'wait "$child"' "$ROOT/pipeline/lib.sh" &&
   ok "interrupt cleanup kills stage children and closes inherited lock fds" ||
@@ -481,8 +481,8 @@ grep -q 'done < <(tail -n +1 -F "$logfile" 2>/dev/null 9>&-)' "$ROOT/pipeline/st
   grep -q 'pipeline_kill_tree "$orchard_watch_pid"' "$ROOT/pipeline/stages/80-boot-installed.sh" &&
   ok "watchers drop the lock fd and cannot outlive their stage" ||
   not_ok "watchers drop the lock fd and cannot outlive their stage"
-if grep -q "seq 1 180" "$ROOT/scripts/ibss-install-pty.sh" ||
-   grep -q "printf '\\r'" "$ROOT/scripts/ibss-install-pty.sh"; then
+if grep -q "seq 1 180" "$ROOT/scripts/core/ibss-install-pty.sh" ||
+   grep -q "printf '\\r'" "$ROOT/scripts/core/ibss-install-pty.sh"; then
   not_ok "the installer does not auto-press Enter into a recovery prompt"
 else
   ok "the installer does not auto-press Enter into a recovery prompt"
@@ -627,7 +627,7 @@ grep -q 'wait_product_absent 1014' "$ROOT/pipeline/stages/50-poweroff.sh" &&
   grep -q 'POWEROFF_WAIT_SECONDS:-300' "$ROOT/pipeline/stages/50-poweroff.sh" &&
   ok "stage 50 waits for the iPad power-off with a 300s limit" ||
   not_ok "stage 50 waits for the iPad power-off with a 300s limit"
-grep -q -- '-- system --' "$ROOT/scripts/hwcheck-baseline.sh" &&
+grep -q -- '-- system --' "$ROOT/scripts/core/hwcheck-baseline.sh" &&
   grep -q 'baseline summary' "$ROOT/pipeline/stages/30-guest-verify.sh" &&
   ok "stage 30 labels failed units and prints a summary" ||
   not_ok "stage 30 labels failed units and prints a summary"
@@ -640,7 +640,7 @@ before=$(find "$ws/state" "$ws/logs" -type f 2>/dev/null | sort)
 legacy=(watchdog.sh hold-home-loop.sh orchard-disk-arch.sh wait-and-hwcheck.sh)
 errors=""
 for name in "${legacy[@]}"; do
-  run_cmd env -u ALLOW_LEGACY_AUTO timeout 10 "$ws/scripts/$name"
+  run_cmd env -u ALLOW_LEGACY_AUTO timeout 10 "$ws/scripts/legacy/$name"
   [ "$LAST_RC" -eq 2 ] || errors+="$name rc=$LAST_RC"$'\n'
   [[ "$LAST_OUT" == *"legacy automatic launcher"* ]] || errors+="$name missing guard text"$'\n'
 done

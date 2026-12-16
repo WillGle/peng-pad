@@ -20,7 +20,7 @@ else
 fi
 
 debug_section "Orchard USB access"
-# Use the already-patched binary directly: scripts/orchard-stable.sh may write
+# Use the already-patched binary directly: scripts/core/orchard-stable.sh may write
 # an updated patched copy, which a read-only debug tool must not do.
 patched=${ORCHARD_PATCHED:-$HOME/.local/bin/orchard-patched}
 if [ -x "$patched" ]; then

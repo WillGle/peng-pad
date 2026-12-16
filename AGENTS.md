@@ -7,7 +7,7 @@ Start with [the handoff](docs/AGENT-PROMPT-IPAD-BOOT.md). It has the goal, the l
 
 1. **Check live state first.** Run `./pipeline/run.sh --status`, `./debug/state.sh`, and `lsusb -d 05ac:`. Do not trust old logs.
 2. **One thing at a time.** One pipeline run, one cable, one operator. Save logs before you start something new.
-3. **One entry point.** Boot with `./pipeline/run.sh`. Install with `ALLOW_INTERNAL=1 ./pipeline/run.sh install`. Do not run `pipeline/stages/*.sh`, `scripts/boot-ipad.sh`, or `scripts/ibss-install-pty.sh` by hand.
+3. **One entry point.** Boot with `./pipeline/run.sh`. Install with `ALLOW_INTERNAL=1 ./pipeline/run.sh install`. Do not run `pipeline/stages/*.sh`, `scripts/core/boot-ipad.sh`, or `scripts/core/ibss-install-pty.sh` by hand.
 4. **No auto retry.** A failed stage stops the chain. Power-cycle the iPad, enter a cold DFU, and retry only after you change one thing.
 5. **Ask before you wipe.** Erase or install needs user approval, `ALLOW_INTERNAL=1`, and a typed `ERASE`.
 6. **Keep secrets out of git.** `secrets/` is ignored. Never print the password or PIN.

@@ -2,7 +2,7 @@
 # STAGE 80-boot-installed — boot the internal install and wait for SSH.
 # Responsibility: detect the real post-install state. Reuse an already-booted
 # installed Linux; if it is in DFU, start the reference launcher directly
-# (never scripts/boot-ipad.sh); if the state is unknown, print the explicit
+# (never scripts/core/boot-ipad.sh); if the state is unknown, print the explicit
 # "đưa iPad về DFU rồi tiếp tục" instruction and wait. No wipe, no install.
 set -uo pipefail
 PIPELINE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -83,7 +83,7 @@ command -v setsid >/dev/null 2>&1 || {
 }
 
 notify_action "$SCOPE" "at PATCH: do NOT unplug while the device is present; follow the device-state ACTION"
-notify_step "$SCOPE" "starting scripts/orchard-stable.sh launch --ibss for the installed system"
+notify_step "$SCOPE" "starting scripts/core/orchard-stable.sh launch --ibss for the installed system"
 setsid bash -c '
   exec 9>&- 2>/dev/null || true
   printf "%s\n" "$$" >"$1"

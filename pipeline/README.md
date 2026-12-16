@@ -7,7 +7,7 @@ Run the boot chain or the install chain from here:
 ./pipeline/run.sh install         # internal install (needs BOOT_OK and approval)
 ```
 
-Do not run files in `pipeline/stages/` by hand. They refuse to run unless `run.sh` started them. `scripts/boot-ipad.sh` is only a guard used by stage `20-boot`.
+Do not run files in `pipeline/stages/` by hand. They refuse to run unless `run.sh` started them. `scripts/core/boot-ipad.sh` is only a guard used by stage `20-boot`.
 
 ## Rules
 

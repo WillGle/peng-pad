@@ -27,7 +27,7 @@ done < "$ROOT/pipeline/stages.tsv"
 
 # 2. Script index: every helper is named in scripts/README.md.
 missing=0
-for f in "$ROOT"/scripts/*.sh "$ROOT"/scripts/*.py; do
+for f in $(find "$ROOT"/scripts -maxdepth 2 -name '*.sh' -o -maxdepth 2 -name '*.py'); do
   base=$(basename "$f")
   if grep -qF "$base" "$ROOT/scripts/README.md"; then
     : # listed

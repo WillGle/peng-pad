@@ -6,4 +6,4 @@ set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 REAL=${ORCHARD_REAL:-$HOME/.local/bin/orchard}
 PROOT=${PROOT:-proot}
-exec "$PROOT" -b "$ROOT/scripts/orchard-rule.users:/etc/udev/rules.d/70-orchard-installer.rules" "$REAL" "$@"
+exec "$PROOT" -b "$ROOT/scripts/core/orchard-rule.users:/etc/udev/rules.d/70-orchard-installer.rules" "$REAL" "$@"

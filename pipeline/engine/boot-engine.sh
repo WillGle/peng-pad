@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Internal boot engine. Never run this directly: pipeline/run.sh stage 20
-# starts it through scripts/boot-ipad.sh with PIPELINE_ENGINE_CALL=1.
+# starts it through scripts/core/boot-ipad.sh with PIPELINE_ENGINE_CALL=1.
 #
 # One job: on an already-present 05ac:1227 DFU device, apply the selected USB
 # profile, run read-only preflight, start Orchard exactly once, show the
@@ -154,7 +154,7 @@ host_prepare() {
   done
   if [ ! -f "$rule" ]; then
     need_root
-    "${SUDO[@]}" install -D -m 0644 "$ROOT/scripts/orchard-rule.users" "$rule" ||
+    "${SUDO[@]}" install -D -m 0644 "$ROOT/scripts/core/orchard-rule.users" "$rule" ||
       die "could not install rule 70"
     "${SUDO[@]}" udevadm control --reload-rules 2>/dev/null || true
   fi
@@ -325,7 +325,7 @@ apply_profile() {
 run_preflight() {
   MODE="$MODE" PROFILE="$PROFILE" IMAGE="$IMAGE" \
     PREFLIGHT_CONTEXT=post-usb ORCHARD_ALLOW_MFI=1 \
-    "$ROOT/scripts/preflight-ipad-boot.sh"
+    "$ROOT/scripts/core/preflight-ipad-boot.sh"
 }
 
 # --- preconditions ---------------------------------------------------------
@@ -429,12 +429,12 @@ if [ "$MODE" = disk ]; then
   [ -x "$ORCHARD_PATCHED" ] || die "patched disk binary missing: $ORCHARD_PATCHED"
   log "launch --disk $IMAGE"
   log "orchard: $ORCHARD_PATCHED sha256=$(sha256sum "$ORCHARD_PATCHED" 2>/dev/null | awk '{print $1}')"
-  LAUNCH=("$ROOT/scripts/orchard-stable.sh" launch --disk "$IMAGE" \
+  LAUNCH=("$ROOT/scripts/core/orchard-stable.sh" launch --disk "$IMAGE" \
     --busy-cpu --ibss --wait 0 --log "$ORCHARD_LOG")
 else
   unset ORCHARD_PATCHED
   log "launch installed Orchard (reference)"
-  LAUNCH=("$ROOT/scripts/orchard-stable.sh" launch --ibss \
+  LAUNCH=("$ROOT/scripts/core/orchard-stable.sh" launch --ibss \
     --busy-cpu --wait 0 --log "$ORCHARD_LOG")
 fi
 

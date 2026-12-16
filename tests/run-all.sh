@@ -52,7 +52,7 @@ fi
 notify_section "3/3 install preflight"
 args=(--allow-no-device)
 [ "$QUICK" = 1 ] && args+=(--skip-ipsw-hash)
-if "$ROOT/scripts/preflight-install.sh" "${args[@]}"; then
+if "$ROOT/scripts/core/preflight-install.sh" "${args[@]}"; then
   notify_ok test "install preflight passed"
 else
   notify_fail test "install preflight failed"

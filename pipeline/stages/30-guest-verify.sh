@@ -62,7 +62,7 @@ case "$MODE" in
     ;;
 esac
 
-if ! guest_ssh sh -s <"$ROOT/scripts/hwcheck-baseline.sh"; then
+if ! guest_ssh sh -s <"$ROOT/scripts/core/hwcheck-baseline.sh"; then
   notify_fail "$SCOPE" "read-only baseline failed over SSH"
   exit 1
 fi

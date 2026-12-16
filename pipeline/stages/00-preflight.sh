@@ -90,7 +90,7 @@ fi
 
 # 2. Boot kit.
 for f in "$ENGINE_WRAPPER" "$ROOT/pipeline/engine/boot-engine.sh" \
-         "$ROOT/scripts/preflight-ipad-boot.sh" "$ROOT/scripts/orchard-rule.users" \
+         "$ROOT/scripts/core/preflight-ipad-boot.sh" "$ROOT/scripts/core/orchard-rule.users" \
          "$ORCHARD_STABLE" "$ROOT/lib/notify.sh" "$ROOT/lib/usb.sh"; do
   if [ -f "$f" ]; then
     ok "kit: $f"

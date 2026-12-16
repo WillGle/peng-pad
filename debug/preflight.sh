@@ -23,4 +23,4 @@ fi
 
 debug_section "read-only boot preflight"
 MODE="$mode" PROFILE="$profile" IMAGE="$image" PREFLIGHT_CONTEXT=standalone \
-  "$ROOT/scripts/preflight-ipad-boot.sh"
+  "$ROOT/scripts/core/preflight-ipad-boot.sh"

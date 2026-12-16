@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # STAGE 70-install — run the proven internal installer.
 # Responsibility: verify the DFU/secrets/Orchard prerequisites, require
-# ALLOW_INTERNAL=1 and a typed ERASE, then run scripts/ibss-install-pty.sh
+# ALLOW_INTERNAL=1 and a typed ERASE, then run scripts/core/ibss-install-pty.sh
 # exactly once. No wipe, no boot, no retry.
 set -uo pipefail
 PIPELINE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -84,7 +84,7 @@ notify_ok "$SCOPE" "Orchard doctor reports USB access ready"
 install_preflight "$SCOPE" || exit 1
 
 notify_warn "$SCOPE" "the installer writes the internal disk and boots the new system"
-notify_warn "$SCOPE" "rollback while Apple signs 12.5.8/16H88: ./scripts/idevicerestore-reset.sh"
+notify_warn "$SCOPE" "rollback while Apple signs 12.5.8/16H88: ./scripts/recovery/idevicerestore-reset.sh"
 confirm_erase "Install Omarchy on the iPad's internal storage?" || exit 1
 
 # Mirror the proven boot order: apply the USB profile immediately before
@@ -147,7 +147,7 @@ if [ "$rc" -ne 0 ]; then
   notify_info "$SCOPE" "installer console: $console"
   notify_info "$SCOPE" "installer PTY log: $ptylog"
   notify_action "$SCOPE" "do not retry in place: power off, enter a cold DFU, then retry"
-  notify_info "$SCOPE" "iPadOS may already be gone; rollback: ./scripts/idevicerestore-reset.sh"
+  notify_info "$SCOPE" "iPadOS may already be gone; rollback: ./scripts/recovery/idevicerestore-reset.sh"
   exit "$rc"
 fi
 notify_ok "$SCOPE" "installer returned success"

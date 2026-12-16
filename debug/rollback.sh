@@ -42,10 +42,10 @@ elif command -v nix-shell >/dev/null 2>&1; then
 else
   debug_fail "idevicerestore not found in PATH and nix-shell is missing"
 fi
-if [ -x "$ROOT/scripts/idevicerestore-reset.sh" ]; then
-  debug_ok "rollback helper: scripts/idevicerestore-reset.sh"
+if [ -x "$ROOT/scripts/recovery/idevicerestore-reset.sh" ]; then
+  debug_ok "rollback helper: scripts/recovery/idevicerestore-reset.sh"
 else
-  debug_fail "rollback helper missing: scripts/idevicerestore-reset.sh"
+  debug_fail "rollback helper missing: scripts/recovery/idevicerestore-reset.sh"
 fi
 
 echo
