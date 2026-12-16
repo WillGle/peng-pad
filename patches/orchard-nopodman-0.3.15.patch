@@ -1,0 +1,131 @@
+diff --git a/crates/cli/src/commands/host.rs b/crates/cli/src/commands/host.rs
+index 573d1c7..60bb47f 100644
+--- a/crates/cli/src/commands/host.rs
++++ b/crates/cli/src/commands/host.rs
+@@ -55,7 +55,6 @@ fn words(name: &str) -> (&'static str, &'static str) {
+         "usb" => ("USB access", "devices"),
+         "python" => ("Python", "building"),
+         "git" => ("git", "building"),
+-        "podman" => ("Podman", "building"),
+         "disk" => ("Free space", "building"),
+         "ssh" => ("ssh-keygen", "SSH"),
+         "usbmuxd" => ("usbmuxd", "devices"),
+@@ -145,7 +144,6 @@ fn package_manager() -> Option<(&'static str, Vec<String>)> {
+ /// What a tool's packages are called by each package manager.
+ fn packages(tool: &str, manager: &str) -> Option<Vec<&'static str>> {
+     Some(match (tool, manager) {
+-        ("podman", _) => vec!["podman"],
+         ("git", _) => vec!["git"],
+         ("python", "glu" | "brew" | "pacman") => vec!["python"],
+         ("python", _) => vec!["python3"],
+@@ -188,24 +186,6 @@ fn tool(name: &'static str, program: &str, needed_for: &'static str) -> Check {
+     }
+ }
+ 
+-/// What Podman says about its VM.
+-enum Machine {
+-    State(String),
+-    Absent,
+-    /// It did not answer in time, as when the VM hangs.
+-    Silent,
+-}
+-
+-fn podman_machine() -> Machine {
+-    let mut ask = Command::new("podman");
+-    ask.args(["machine", "inspect", "--format", "{{.State}}"]);
+-    match orchard_build::within(&mut ask, orchard_build::PODMAN_ANSWERS) {
+-        Ok(Some(out)) if out.status.success() => Machine::State(String::from_utf8_lossy(&out.stdout).trim().to_owned()),
+-        Ok(None) => Machine::Silent,
+-        _ => Machine::Absent,
+-    }
+-}
+-
+ /// Every check, in the order they are shown.
+ /// The libraries the installer's and the launcher's window need on Linux;
+ /// only asked for by name, since the command line doesn't need them.
+@@ -281,26 +261,6 @@ fn checks(cache: &Path) -> Vec<Check> {
+         },
+     });
+     found.push(tool("git", "git", "build, inputs: fetch the kernel's source and tell a checkout's state"));
+-    const PODMAN: &str = "build, inputs: the recipes compile in containers";
+-    let mut podman = tool("podman", "podman", PODMAN);
+-    if podman.state == State::Ready && cfg!(target_os = "macos") {
+-        let missing = match podman_machine() {
+-            Machine::State(state) if state == "running" => None,
+-            Machine::State(state) => Some((format!("VM {state}"), "podman machine start")),
+-            Machine::Absent => Some(("no VM".to_owned(), "podman machine init, then start")),
+-            Machine::Silent => {
+-                podman.state = State::Yours;
+-                podman.detail = "it does not answer; its VM may hang: podman machine stop, then start".into();
+-                None
+-            }
+-        };
+-        if let Some((detail, how)) = missing {
+-            podman.state = State::Missing;
+-            podman.detail = detail;
+-            podman.setup = Some(format!("orchard setup podman  ({how})"));
+-        }
+-    }
+-    found.push(podman);
+     const SSH: &str = "install --ssh, and a RAM payload with the USB session: this computer's key";
+     found.push(match on_path("ssh-keygen") {
+         Some(path) => Check { name: "ssh", state: State::Ready, needed_for: SSH, detail: path.display().to_string(), setup: None },
+@@ -463,20 +423,9 @@ pub fn setup(global: &Global, names: &[String], ask: bool) -> Result<Output> {
+                     let shared = orchard_usb::wsl::share_now().map_err(|e| Error::new(Code::Refused, e))?;
+                     done.push(shared);
+                 }
+-                "podman" if on_path("podman").is_some() => {
+-                    // Installed, but macOS runs its containers in a VM.
+-                    if matches!(podman_machine(), Machine::Absent) {
+-                        run(&["podman".into(), "machine".into(), "init".into()], &mut done)?;
+-                    }
+-                    run(&["podman".into(), "machine".into(), "start".into()], &mut done)?;
+-                }
+                 tool => {
+                     let argv = install_command(tool).map_err(|how| Error::new(Code::Unsupported, how))?;
+                     run(&argv, &mut done)?;
+-                    if tool == "podman" && cfg!(target_os = "macos") {
+-                        run(&["podman".into(), "machine".into(), "init".into()], &mut done)?;
+-                        run(&["podman".into(), "machine".into(), "start".into()], &mut done)?;
+-                    }
+                 }
+             },
+         }
+@@ -492,7 +441,6 @@ mod tests {
+     fn packages_are_named_as_each_manager_names_them() {
+         assert_eq!(packages("python", "apt"), Some(vec!["python3"]));
+         assert_eq!(packages("python", "glu"), Some(vec!["python"]));
+-        assert_eq!(packages("podman", "dnf"), Some(vec!["podman"]));
+         assert_eq!(packages("ssh", "apt"), None);
+         assert_eq!(packages("usbmuxd", "xbps"), Some(vec!["usbmuxd"]));
+         assert_eq!(packages("usbmuxd", "brew"), None);
+@@ -505,7 +453,7 @@ mod tests {
+         let dir = std::env::temp_dir();
+         let found = checks(&dir);
+         let names: Vec<&str> = found.iter().map(|c| c.name).collect();
+-        for name in ["python", "git", "podman", "ssh", "disk"] {
++        for name in ["python", "git", "ssh", "disk"] {
+             assert!(names.contains(&name), "{name}");
+         }
+         assert_eq!(names.contains(&"usb"), cfg!(target_os = "linux"));
+diff --git a/crates/runtime/src/usb_access.rs b/crates/runtime/src/usb_access.rs
+index 59df4d9..857cf5f 100644
+--- a/crates/runtime/src/usb_access.rs
++++ b/crates/runtime/src/usb_access.rs
+@@ -13,7 +13,7 @@ use orchard_cache::{Code, Error, Result};
+ use std::path::Path;
+ use std::process::Command;
+ 
+-pub const RULES: &str = "/etc/udev/rules.d/70-orchard-installer.rules";
++pub const RULES: &str = "/run/udev/rules.d/70-orchard-installer.rules";
+ const APPLE: u16 = 0x05ac;
+ /// DFU, recovery, Pongo, and Orchard's systems: recovery, RAM, installed,
+ /// install.
+@@ -176,6 +176,6 @@ mod tests {
+         assert!(!r.contains("SUBSYSTEM==\"tty\", ATTRS{idVendor}==\"05ac\", ATTRS{idProduct}==\"1227\""));
+         assert!(rules("evil\"; rm").is_err());
+         assert!(!cfg!(target_os = "macos") || !needed(), "never needed on macOS");
+-        assert!(script(Path::new("/tmp/x.rules")).starts_with("install -m 0644 '/tmp/x.rules' '/etc/udev/rules.d/70-orchard-installer.rules'"));
++        assert!(script(Path::new("/tmp/x.rules")).starts_with("install -m 0644 '/tmp/x.rules' '/run/udev/rules.d/70-orchard-installer.rules'"));
+     }
+ }

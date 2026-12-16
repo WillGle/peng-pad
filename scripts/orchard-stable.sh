@@ -24,7 +24,7 @@ export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # doctor/setup list host tools, including Podman, which only building uses.
 # This host builds nothing through Podman, so those two commands run a
 # 0.3.15 build with the Podman row removed: OrchardLinux/tools 2cc109f plus
-# patches/orchard-nopodman-0.3.15.patch (sha256 faf70d05…). launch/install
+# patches/orchard-nopodman-0.3.15.patch (sha256 3b34dea1…). launch/install
 # keep the frozen orchard-disklog (beb8d7a1…) untouched.
 PODMANLESS=${ORCHARD_PODMANLESS:-$HOME/.local/bin/orchard-nopodman}
 case "${1:-}" in
