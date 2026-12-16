@@ -11,7 +11,7 @@
 # runbook in docs/reference/INSTALL-INTERNAL-SAFE.md.
 set -uo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 LOG="$ROOT/logs/ibss-install-pty.log"
 PTYLOG=${PTYLOG:-/tmp/opencode/install-pty.log}
 INDEX=${ORCHARD_INDEX:-https://github.com/OrchardLinux/omarchy-a/releases/download/v0.4.8/index.toml}

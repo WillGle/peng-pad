@@ -3,7 +3,7 @@
 # serve the self-built Arch disk. Safe to start while the iPad is still running:
 # it only acts after the device disappears or appears in recovery/DFU.
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?
@@ -39,10 +39,10 @@ while true; do
         :
     elif [[ $state == recovery-or-dfu ]]; then
         log "iPad left Linux (recovery/DFU); switching to Arch disk"
-        exec ./scripts/image/orchard-disk-arch.sh
+        exec ./scripts/legacy/orchard-disk-arch.sh
     elif (( idle >= 5 )); then
         log "iPad absent for $idle polls; switching to Arch disk"
-        exec ./scripts/image/orchard-disk-arch.sh
+        exec ./scripts/legacy/orchard-disk-arch.sh
     fi
     sleep 2
 done

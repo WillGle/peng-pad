@@ -13,7 +13,7 @@
 #
 # The screen goes black for a few seconds between compositors. SSH stays up.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 RENDERER="${1:-pixman}"
 TARGET="${2:-omarchy.controlcenter}"

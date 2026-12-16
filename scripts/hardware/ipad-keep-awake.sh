@@ -3,7 +3,7 @@
 # hold a logind inhibitor for sleep+idle. Re-runnable; read-only otherwise.
 # Usage: scripts/hardware/ipad-keep-awake.sh [host]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 HOST="${1:-${IPAD_HOST:-}}"
 if [ -z "$HOST" ]; then

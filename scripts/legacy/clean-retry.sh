@@ -3,7 +3,7 @@
 # iPad), then come back as 05ac:1227, then install with --busy-cpu.
 # A software port reset does not clear checkm8's dirty DFU state (sanity 6e).
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

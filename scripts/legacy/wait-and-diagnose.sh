@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wait for DFU, boot the read-only hardware-check RAM payload, then diagnose.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

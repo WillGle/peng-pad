@@ -3,7 +3,7 @@
 # A warm iBoot reboot may still sample the force-DFU pin on this A7; this gives
 # it several chances without asking for any button timing.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

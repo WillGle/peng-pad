@@ -13,7 +13,7 @@
 #   ORCHARD_ALLOW_MFI=1          defer a bound MFI driver to the launch stage
 set -u
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 OUT=${OUT:-/mnt/vault/dev/hardware-lab/build/arch-distro/out}
 REL=${REL:-$OUT/releases/dev-20261205-ipad-work-arch3-offline}
 MANIFEST="$REL/manifest.json"

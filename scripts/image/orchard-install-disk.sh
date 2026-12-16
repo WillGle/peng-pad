@@ -18,7 +18,7 @@
 set -euo pipefail
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-checkout=$(CDPATH= cd -- "$here/.." && pwd)
+checkout=$(CDPATH= cd -- "$here/../.." && pwd)
 
 release=${1:-/mnt/vault/dev/hardware-lab/build/ipad-work-distro/out/releases/dev-20261204-ipad-work8/index.toml}
 disk=${2:-/mnt/vault/dev/hardware-lab/build/ipad-work/ipad-work-disk.img}

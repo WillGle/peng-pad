@@ -3,7 +3,7 @@
 # tablet password offline, add the NetworkManager polkit rule, warm-restart
 # into Omarchy, then install the remote-work client tools (openssh/tmux/mosh).
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

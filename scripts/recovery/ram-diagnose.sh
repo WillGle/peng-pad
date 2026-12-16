@@ -2,7 +2,7 @@
 # Read-only diagnosis of the installed system from an Orchard RAM payload.
 # The RAM payload must be reachable as root at 172.16.42.1.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 LOG="$ROOT/logs/ram-diagnose.log"
 ORCH="$ROOT/scripts/core/orchard-stable.sh"
 HOST=172.16.42.1

@@ -4,7 +4,7 @@
 # - clears the stale RAM-payload SSH host key before --ram commands
 # - keeps the known libusb path for gaster
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 ORIG=${ORCHARD_ORIG:-$HOME/.local/bin/orchard}
 PATCHED=${ORCHARD_PATCHED:-$HOME/.local/bin/orchard-patched}
 # One exploit binary for every route: 0.3.15 reached PWND on this iPad,

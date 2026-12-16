@@ -4,7 +4,7 @@
 # artifacts so a failed openvt can never surface a stale screenshot.
 # Usage: scripts/hardware/ipad-minimal-desktop.sh [pixman|gles2] [hold-seconds]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 R="${1:-pixman}"
 HOLD="${2:-30}"

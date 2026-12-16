@@ -8,7 +8,7 @@
 # The wrapper does no work itself: it validates the guard and execs
 # pipeline/engine/boot-engine.sh with the caller's environment.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 ENGINE="$ROOT/pipeline/engine/boot-engine.sh"
 
 if [ "${PIPELINE_ENGINE_CALL:-0}" != "1" ] ||

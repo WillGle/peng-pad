@@ -4,7 +4,7 @@
 # control, so Orchard can reset the port after checkm8 instead of needing a
 # manual cable replug. Requires polkit/sudo approval once.
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 RULE=/run/udev/rules.d/70-orchard-installer.rules
 [[ $EUID -eq 0 ]] && SUDO= || SUDO=pkexec
 

@@ -2,7 +2,7 @@
 # Wait until the iPad is reachable and battery >= MIN_CAP, then run E1 profiling.
 # Usage: scripts/hardware/ipad-wait-charged.sh [min_cap] [max_minutes]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 MIN_CAP="${1:-40}"
 MAX_MIN="${2:-120}"

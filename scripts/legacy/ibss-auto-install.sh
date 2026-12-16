@@ -2,7 +2,7 @@
 # Wait for the one physical cold-boot DFU entry, then run the whole install
 # with the A7-capable --ibss route (gaster + patched iBSS/iBEC + m1n1).
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

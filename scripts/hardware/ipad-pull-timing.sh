@@ -3,7 +3,7 @@
 # Read-only: does not restart qs, the compositor or the session.
 # Usage: scripts/hardware/ipad-pull-timing.sh [host]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$ROOT/logs/qs-timing-$STAMP.log"

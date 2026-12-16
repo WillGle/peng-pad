@@ -6,7 +6,7 @@ if (( $# != 2 )); then
     exit 2
 fi
 
-workspace=$(cd -- "$(dirname -- "$0")/.." && pwd)
+workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 source_tree=$(realpath -e -- "$1")
 output=$(realpath -m -- "$2")
 root="$source_tree/out/root-v3.ext4"

@@ -3,7 +3,7 @@
 # Logs mode transitions, prompts for Trust/DFU when the iPad is in iOS/recovery,
 # and starts the full-reset installer once the iPad is in DFU.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

@@ -29,7 +29,6 @@ Called by `pipeline/`, `debug/`, or `tests/`. Do not run by hand except where no
 | `image/pack-tablet-image.sh` | Reassembles the tablet disk offline from an ext4 root and a GPT template. |
 | `image/fetch-cache.sh` | Downloads Omarchy A 0.4.8 artifacts into Orchard's SHA cache. Old version. No device needed. |
 | `image/orchard-install-disk.sh` | Old wrapper for `orchard install --disk` (v8, `--busy-cpu`, `--ibss`). Superseded by the pipeline engine. |
-| `image/orchard-disk-arch.sh` | Old waiter that serves the self-built Arch disk after Linux stops. Superseded by the pipeline engine. |
 
 ## recovery/ — rollback and recovery helpers
 
@@ -78,6 +77,7 @@ These wait for DFU and start a launcher or installer by themselves. The pipeline
 | `legacy/lib.sh` | Shared shell helpers for old runbooks. |
 | `legacy/preflight.sh` | Old read-only preflight. Kept for syntax checks. Use `core/preflight-ipad-boot.sh` and `core/preflight-install.sh` instead. |
 | `legacy/arch-dfu-watchdog.sh` | Old waiter: after Linux stops, stop the v8 launcher and serve the Arch disk. |
+| `legacy/orchard-disk-arch.sh` | Old waiter that serves the self-built Arch disk after Linux stops. Superseded by the pipeline engine. |
 | `legacy/clean-retry.sh` | Old waiter: waits for a clean unplug and DFU return, then installs with `--busy-cpu`. |
 | `legacy/hold-home-dfu.sh` | Old helper: software reboot to Recovery while Home is held, then full-reset install. |
 | `legacy/hold-home-loop.sh` | Old helper: reboot Recovery several times while Home is held, hoping for force-DFU. |

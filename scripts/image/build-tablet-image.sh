@@ -7,7 +7,7 @@ if (( $# != 4 )); then
     exit 2
 fi
 
-workspace=$(cd -- "$(dirname -- "$0")/.." && pwd)
+workspace=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 rootfs=$(realpath -- "$1")
 template=$(realpath -- "$2")
 qemu=$(realpath -- "$3")

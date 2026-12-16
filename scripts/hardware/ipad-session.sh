@@ -11,7 +11,7 @@
 # orphaned lock by restarting the compositor; the login-session wrapper starts
 # it again with OMARCHY_TOUCH_MODE=1 and the user's OMARCHY_START_LOCKED=0.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 MODE="${1:-status}"
 shift || true

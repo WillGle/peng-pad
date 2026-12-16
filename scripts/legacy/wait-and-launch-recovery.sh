@@ -2,7 +2,7 @@
 # Wait for DFU, cold-boot the installed Omarchy system once over ibss, then
 # verify sudo and finish the remote-work package setup. Does NOT retry launches.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

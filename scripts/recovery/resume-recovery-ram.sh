@@ -2,7 +2,7 @@
 # Resume the password/polkit recovery on an already-running Orchard RAM payload.
 # No DFU needed. The RAM payload must be reachable as root at 172.16.42.1.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 LOG="$ROOT/logs/resume-recovery-ram.log"
 STAMP=$(date +%Y%m%d-%H%M%S)
 PASS=$(cat "$ROOT/secrets/password.txt")

@@ -14,7 +14,7 @@
 # Run it in a terminal; sudo is needed for USB access and the restore.
 set -uo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
 mkdir -p logs firmware
 

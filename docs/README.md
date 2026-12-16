@@ -12,6 +12,7 @@ Start with the handoff. It has the current goal and the next step.
 | [Rollback](reference/ROLLBACK-IPADOS.md) | How to restore iPadOS 12.5.8 |
 | [Test plan](reference/TEST-PLAN.md) | Offline, guest, and hardware tests |
 | [Arch image](reference/ARCH-DISTRO.md) | The self-built Arch image and how to rebuild it |
+| [Storage](reference/STORAGE.md) | What lives in build/firmware/logs/state and what never enters git |
 | [Follow plan](plans/PENG-PAD-FOLLOW-20261216.md) | Single file gathering all current plans |
 | [Pipeline](../pipeline/README.md) | Commands for the boot and install chain |
 | [Debug](../debug/README.md) | Read-only checks and what each one tells you |

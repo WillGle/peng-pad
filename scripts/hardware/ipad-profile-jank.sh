@@ -3,7 +3,7 @@
 # Read-only: no package install, no compositor/qs restart, no DFU.
 # Usage: scripts/hardware/ipad-profile-jank.sh [host]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$ROOT/logs/profile-jank-$STAMP.log"

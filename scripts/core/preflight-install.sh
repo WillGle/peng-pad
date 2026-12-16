@@ -9,7 +9,7 @@
 # Exit: 0 = all hard checks pass (warnings allowed), 1 = at least one failure.
 set -uo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 INDEX=${ORCHARD_INDEX:-https://github.com/OrchardLinux/omarchy-a/releases/download/v0.4.8/index.toml}
 ORCHARD_BIN=${ORCHARD_BIN:-$ROOT/scripts/core/orchard-stable.sh}
 IPSW=$ROOT/firmware/iPad_64bit_12.5.8_16H88_Restore.ipsw

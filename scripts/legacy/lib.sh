@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared helpers for the iPad A7 Linux runbook.
 set -euo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 if [[ -f /etc/udev/rules.d/70-orchard-installer.rules ]]; then
   export PATH="$HOME/.local/bin:$PATH"          # real Orchard; no proot
 else

@@ -3,7 +3,7 @@
 # No Power+Home timing: iBoot resets the SoC, the boot ROM sees Home held.
 # Then chain the full-reset install with the A7-capable --ibss route.
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=legacy-auto-guard.sh
 . "$ROOT/scripts/legacy/legacy-auto-guard.sh"
 legacy_auto_guard "$(basename "$0")" || exit $?

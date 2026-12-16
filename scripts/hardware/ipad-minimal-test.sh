@@ -3,7 +3,7 @@
 # text continuously, measure labwc/foot CPU/RAM, then restore qs.
 # Usage: scripts/hardware/ipad-minimal-test.sh [seconds]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 SECONDS_TEST="${1:-25}"
 STAMP=$(date +%Y%m%d-%H%M%S)

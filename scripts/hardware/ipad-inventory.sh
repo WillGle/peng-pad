@@ -3,7 +3,7 @@
 # a replacement userland while keeping the Orchard boot chain (DFU -> m1n1).
 # Usage: scripts/hardware/ipad-inventory.sh [host]
 set -uo pipefail
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 KEY="$HOME/.cache/orchard/private/ssh/id_ed25519"
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG="$ROOT/logs/inventory-$STAMP.log"
