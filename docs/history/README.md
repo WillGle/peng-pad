@@ -23,6 +23,8 @@ use the documents one level up: [docs/README.md](../README.md).
 | `GPU.md`, `COMPOSITOR-PATH.md`, `OPTIMIZATION.md`, `FRAME-JANK-PROFILING.md` | Graphics and performance investigations |
 | `QEMU-ROOTFS.md`, `HARDWARE-SCRIPTS.md`, `IPAD-RECOVERY.md`, `LOCKOUT-RECOVERY.md` | Recovery and build helpers |
 | `CODEX-*.md`, `CODEX-*.txt` | Task briefs for earlier agents |
+| `2026-12-05-tablet-session.md` | Old tablet-session plan, moved out of `docs/superpowers/` |
+| `BUILD-CLEANUP-20261206.tsv` | Record of build files deleted on 2026-12-06, moved out of `docs/cleanup/` |
 
 Rules for this folder:
 
