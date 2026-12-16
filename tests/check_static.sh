@@ -54,7 +54,7 @@ while IFS= read -r md; do
       bad_links=1
     fi
   done < <(grep -oE '\]\([^)]*\.md[^)]*\)' "$md" 2>/dev/null | sed -E 's/^\]\((.*)\)$/\1/')
-done < <(find "$ROOT" -maxdepth 1 -name '*.md'; echo "$ROOT/docs/README.md" "$ROOT/docs"/AGENT-PROMPT-IPAD-BOOT.md "$ROOT/docs"/ARCH-DISTRO.md "$ROOT/docs"/BOOT-CHAIN.md "$ROOT/docs"/DEVICE.md "$ROOT/docs"/DFU-TO-OS.md "$ROOT/docs"/INSTALL-INTERNAL-SAFE.md "$ROOT/docs"/ROLLBACK-IPADOS.md "$ROOT/docs"/TEST-PLAN.md; echo "$ROOT/pipeline/README.md" "$ROOT/debug/README.md" "$ROOT/scripts/README.md" "$ROOT/ipad-config/README.md" "$ROOT/docs/history/README.md")
+done < <(find "$ROOT" -maxdepth 1 -name '*.md'; echo "$ROOT/docs/README.md" "$ROOT/docs"/AGENT-PROMPT-IPAD-BOOT.md "$ROOT/docs"/reference/ARCH-DISTRO.md "$ROOT/docs"/reference/BOOT-CHAIN.md "$ROOT/docs"/reference/DEVICE.md "$ROOT/docs"/reference/DFU-TO-OS.md "$ROOT/docs"/reference/INSTALL-INTERNAL-SAFE.md "$ROOT/docs"/reference/ROLLBACK-IPADOS.md "$ROOT/docs"/reference/TEST-PLAN.md "$ROOT/docs"/plans/PENG-PAD-FOLLOW-20261216.md; echo "$ROOT/pipeline/README.md" "$ROOT/debug/README.md" "$ROOT/scripts/README.md" "$ROOT/ipad-config/README.md" "$ROOT/docs/history/README.md")
 [ "$bad_links" -eq 0 ] && ok "all current doc links resolve"
 
 # 4. Image default lives inside the repo.

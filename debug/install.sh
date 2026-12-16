@@ -107,7 +107,7 @@ else
   debug_fail "idevicerestore is not reachable; rollback is not ready"
   bad=1
 fi
-debug_info "rollback remains a separate destructive operation; see docs/ROLLBACK-IPADOS.md"
+debug_info "rollback remains a separate destructive operation; see docs/reference/ROLLBACK-IPADOS.md"
 
 debug_section "device and guest"
 if usb_has_product 1014; then

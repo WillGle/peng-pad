@@ -114,4 +114,4 @@ Everything in `debug/` is read-only and lock-free. Start with `./debug/all.sh`, 
 
 `pipeline/stages.tsv` is the manifest: workflow, stage, script, job, debug script. `run.sh --list` reads it. There is no second install chain and no `scripts/install/` folder. `state/pipeline-host.env` records only changes the cleanup can undo (autoprobe, MFI block, rule 70, usbmuxd). `--cleanup` does not turn usbmuxd back on and does not delete rule 70.
 
-Rollback to iPadOS is separate and needs approval: [ROLLBACK-IPADOS.md](../docs/ROLLBACK-IPADOS.md).
+Rollback to iPadOS is separate and needs approval: [ROLLBACK-IPADOS.md](../docs/reference/ROLLBACK-IPADOS.md).

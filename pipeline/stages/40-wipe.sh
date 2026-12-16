@@ -77,7 +77,7 @@ printf '%s\n' "$dry" | grep -q 'DRY RUN OK' ||
 notify_ok "$SCOPE" "dry-run OK; the path is /dev/asp0n1 only"
 
 notify_warn "$SCOPE" "next command removes the iPadOS GPT on /dev/asp0n1"
-notify_warn "$SCOPE" "iPadOS will no longer boot; rollback is IPSW + idevicerestore (docs/ROLLBACK-IPADOS.md)"
+notify_warn "$SCOPE" "iPadOS will no longer boot; rollback is IPSW + idevicerestore (docs/reference/ROLLBACK-IPADOS.md)"
 confirm_erase "Wipe the iPadOS GPT on /dev/asp0n1?" || exit 1
 
 notify_step "$SCOPE" "erasing /dev/asp0n1"

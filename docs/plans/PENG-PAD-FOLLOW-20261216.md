@@ -21,7 +21,7 @@ PATCH -> [0s] RÚT -> [1s] CẮM -> [6s] RÚT -> [7s] CẮM -> [10s] BUÔNG TAY 
 
 Luật: tay cầm cáp ở `Stage: PATCH`, chỉ làm theo `▶ ACTION [Ns]` + beep. `Stage: PATCH` alone không động. Sau PWND/iBSS rớt mạng là bình thường, không replug. Recovery prompt = Ctrl-C cấm Enter. Mỗi retry cold power-off 10-15s + DFU lại từ tắt máy. Mỗi lần 1 biến (cáp → cổng → reboot → pin).
 
-7 lỗi bash đã note (chi tiết `docs/EXPLOIT-WINDOW-REVIEW-20261216.md`):
+7 lỗi bash đã note (chi tiết `EXPLOIT-WINDOW-REVIEW-20261216.md`):
 1. Blocking watcher `lib/patch.sh:45-79` sleep ~10s + loop 150s trong log loop → miss PWND. Fix: countdown background.
 2. 2 lệnh mâu thuẫn: countdown manual vs `do NOT unplug` (`boot-engine.sh:495`) vs auto port-reset 10s x3. Chọn 1.
 3. `Press Enter` ở `20-boot.sh:155-160` delay launch vô định. Bỏ ở fast-path.

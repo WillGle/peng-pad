@@ -2,7 +2,7 @@
 # Guest-side wipe of the iPadOS GPT on /dev/asp0n1.
 #
 # DESTRUCTIVE: removes the iPadOS partition table/signatures. Run only after
-#   reading docs/INSTALL-INTERNAL-SAFE.md and after verifying rollback.
+#   reading docs/reference/INSTALL-INTERNAL-SAFE.md and after verifying rollback.
 #
 # This script must run as root inside the host-backed Arch guest, NOT on the
 # host, and only on /dev/asp0n1. It does not touch the other asp0n* devices.

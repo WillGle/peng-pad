@@ -8,7 +8,7 @@
 #
 # This script is destructive: it writes the internal storage. It asks for ERASE
 # unless ASSUME_YES=1. It does NOT wipe iPadOS by itself; use the safe two-stage
-# runbook in docs/INSTALL-INTERNAL-SAFE.md.
+# runbook in docs/reference/INSTALL-INTERNAL-SAFE.md.
 set -uo pipefail
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -64,7 +64,7 @@ cat <<'EOF'
 
 WARNING — this writes the iPad's internal storage and will make iPadOS
 unbootable. The wipe of /dev/asp0n1 must already be done. If it is not,
-stop and use docs/INSTALL-INTERNAL-SAFE.md.
+stop and use docs/reference/INSTALL-INTERNAL-SAFE.md.
 
 Rollback while Apple signs iPadOS 12.5.8/16H88:
   ./scripts/idevicerestore-reset.sh

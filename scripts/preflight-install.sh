@@ -249,7 +249,7 @@ cat <<'EOF'
 
 RESULT: PASS (warnings are informational).
 
-Safe install path (two DFU stages; see docs/INSTALL-INTERNAL-SAFE.md):
+Safe install path (two DFU stages; see docs/reference/INSTALL-INTERNAL-SAFE.md):
   1. Boot host-backed Linux, wipe only /dev/asp0n1, power off.
   2. Enter DFU; run through the pipeline, not the stage scripts:
        ALLOW_INTERNAL=1 ./pipeline/run.sh install

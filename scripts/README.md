@@ -16,7 +16,7 @@ These are called by `pipeline/`, `debug/`, or `tests/`. Do not run them by hand 
 | `preflight-install.sh` | Read-only preflight for a full-disk install. Checks gates, IPSW hash, rollback files. Used by stage `40-wipe` and tests. |
 | `preflight-ipad-boot.sh` | Read-only preflight for booting. Checks mode, profile, image. Used by stage `00-preflight` and `debug/preflight.sh`. |
 | `wipe-asp0n1.sh` | Runs **on the iPad** as root. Wipes the iPadOS GPT on `/dev/asp0n1` only. Called through SSH by stage `40-wipe`. Destructive. |
-| `idevicerestore-reset.sh` | Rollback to iPadOS 12.5.8 with `idevicerestore`. Destructive. Needs typed confirm. See `docs/ROLLBACK-IPADOS.md`. |
+| `idevicerestore-reset.sh` | Rollback to iPadOS 12.5.8 with `idevicerestore`. Destructive. Needs typed confirm. See `docs/reference/ROLLBACK-IPADOS.md`. |
 | `usb-dfu-configure.py` | Keeps Apple DFU devices set to config 1 while an exploit runs. Started by the installer. Fixes the unconfigured-DFU state. |
 | `hwcheck-baseline.sh` | Read-only baseline that runs on the guest over SSH. Called by stage `30-guest-verify`. |
 | `lib.sh` | Shared shell helpers for old runbooks. |
@@ -26,7 +26,7 @@ These are called by `pipeline/`, `debug/`, or `tests/`. Do not run them by hand 
 
 | File | Purpose |
 | --- | --- |
-| `rebuild-arch-offline.sh` | Rebuilds the verified v3 root and disk from pinned inputs. Refuses to overwrite. See `docs/ARCH-DISTRO.md`. |
+| `rebuild-arch-offline.sh` | Rebuilds the verified v3 root and disk from pinned inputs. Refuses to overwrite. See `docs/reference/ARCH-DISTRO.md`. |
 | `smoke-arch-offline.sh` | Boots the Arch userland in QEMU with Alpine virt assets. No iPad needed. |
 | `build-tablet-image.sh` | Builds a tablet image from the verified Arch v3 root with `ipad-config/tablet`. |
 | `pack-tablet-image.sh` | Reassembles the tablet disk offline from an ext4 root and a GPT template. |
@@ -86,7 +86,7 @@ These wait for DFU and start a launcher or installer by themselves. The pipeline
 | `test-recovery-dfu.sh` | Tests if iBoot can enter DFU from Recovery without buttons. Needs an unlocked, trusted device. |
 | `watchdog.sh` | Old watchdog: logs mode changes, prompts for Trust and DFU, starts the full-reset installer in DFU. |
 | `install-dual-boot.sh` | Dual-boot try: keep iPadOS, resize APFS, install Omarchy beside it. Needs taps in the Resize APFS app. Not headless. |
-| `install-full-reset.sh` | **Unverified.** Full-reset helper that never completed on this iPad. Kept for reference. Use `docs/INSTALL-INTERNAL-SAFE.md` instead. |
+| `install-full-reset.sh` | **Unverified.** Full-reset helper that never completed on this iPad. Kept for reference. Use `docs/reference/INSTALL-INTERNAL-SAFE.md` instead. |
 
 ## Monitors
 

@@ -10,7 +10,7 @@ IPSW_BYTES=2963007018
 IPSW_SHA=8d0c6a232e720246d8b699bfe2240833560221e8a4bf10fcb707b73be412b5f3
 
 debug_section "iPadOS rollback readiness"
-debug_info "document: docs/ROLLBACK-IPADOS.md"
+debug_info "document: docs/reference/ROLLBACK-IPADOS.md"
 
 if [ -f "$IPSW" ]; then
   bytes=$(stat -c %s "$IPSW")
@@ -50,7 +50,7 @@ fi
 
 echo
 debug_info "rollback is a separate destructive operation; it is never automatic"
-debug_action "read docs/ROLLBACK-IPADOS.md and confirm Apple signing before running it"
+debug_action "read docs/reference/ROLLBACK-IPADOS.md and confirm Apple signing before running it"
 
 if [ ! -f "$IPSW" ] ||
    { ! command -v idevicerestore >/dev/null 2>&1 && ! command -v nix-shell >/dev/null 2>&1; }; then

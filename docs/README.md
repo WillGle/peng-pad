@@ -5,13 +5,14 @@ Start with the handoff. It has the current goal and the next step.
 | Document | What it answers |
 | --- | --- |
 | [Agent handoff](AGENT-PROMPT-IPAD-BOOT.md) | Current goal, live state, next step |
-| [DFU → OS](DFU-TO-OS.md) | How to go from an off iPad to a running Linux |
-| [Boot chain](BOOT-CHAIN.md) | How DFU → checkm8 → iBSS → m1n1 → Linux works |
-| [Device](DEVICE.md) | Hardware facts, USB IDs, IP addresses |
-| [Internal install](INSTALL-INTERNAL-SAFE.md) | How to wipe and install to internal storage |
-| [Rollback](ROLLBACK-IPADOS.md) | How to restore iPadOS 12.5.8 |
-| [Test plan](TEST-PLAN.md) | Offline, guest, and hardware tests |
-| [Arch image](ARCH-DISTRO.md) | The self-built Arch image and how to rebuild it |
+| [DFU → OS](reference/DFU-TO-OS.md) | How to go from an off iPad to a running Linux |
+| [Boot chain](reference/BOOT-CHAIN.md) | How DFU → checkm8 → iBSS → m1n1 → Linux works |
+| [Device](reference/DEVICE.md) | Hardware facts, USB IDs, IP addresses |
+| [Internal install](reference/INSTALL-INTERNAL-SAFE.md) | How to wipe and install to internal storage |
+| [Rollback](reference/ROLLBACK-IPADOS.md) | How to restore iPadOS 12.5.8 |
+| [Test plan](reference/TEST-PLAN.md) | Offline, guest, and hardware tests |
+| [Arch image](reference/ARCH-DISTRO.md) | The self-built Arch image and how to rebuild it |
+| [Follow plan](plans/PENG-PAD-FOLLOW-20261216.md) | Single file gathering all current plans |
 | [Pipeline](../pipeline/README.md) | Commands for the boot and install chain |
 | [Debug](../debug/README.md) | Read-only checks and what each one tells you |
 | [Scripts](../scripts/README.md) | What each helper script does |

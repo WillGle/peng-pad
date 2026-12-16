@@ -19,7 +19,7 @@ Goal: exploit A7 checkm8 and own `peng-pad` (iPad4,1 / j71). Scrape info now, te
 PATCH -> [0s] UNPLUG -> [1s] PLUG -> [6s] UNPLUG -> [7s] PLUG -> [10s] HANDS-OFF -> PWND ~+5.5s, 120s limit
 ```
 
-Rules: hands on cable at `Stage: PATCH`, act only on `▶ ACTION [Ns]` beep. `Stage: PATCH` alone = no touch. After PWND/iBSS drops normal, do not replug. Recovery prompt = Ctrl-C never Enter. Cold DFU from off every retry. One change per try. See `docs/EXPLOIT-WINDOW-REVIEW-20261216.md` for 7 bash hazards (blocking watcher, dual ACTION, Enter gate, sudo in window, 1s poll, cached DFU_DIR, late anchor).
+Rules: hands on cable at `Stage: PATCH`, act only on `▶ ACTION [Ns]` beep. `Stage: PATCH` alone = no touch. After PWND/iBSS drops normal, do not replug. Recovery prompt = Ctrl-C never Enter. Cold DFU from off every retry. One change per try. See `EXPLOIT-WINDOW-REVIEW-20261216.md` for 7 bash hazards (blocking watcher, dual ACTION, Enter gate, sudo in window, 1s poll, cached DFU_DIR, late anchor).
 
 ## 2. Scenario matrix
 

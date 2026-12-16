@@ -5,7 +5,7 @@
 #   - logs/ibss-auto-install.log failed at step 1 with "gaster: exit 127";
 #   - the hardware-check RAM payload does not provide sfdisk/blockdev;
 #   - it did not preflight the release index or the Orchard USB-access wrapper.
-# Use the safe two-stage path in docs/INSTALL-INTERNAL-SAFE.md instead:
+# Use the safe two-stage path in docs/reference/INSTALL-INTERNAL-SAFE.md instead:
 #   stage 1: boot host-backed Linux, wipe /dev/asp0n1 from the guest;
 #   stage 2: DFU + scripts/ibss-install-pty.sh.
 set -euo pipefail
@@ -29,7 +29,7 @@ Known problems (2026-12-05 audit):
   - the RAM payload lacks sfdisk/blockdev needed by step 2;
   - it does not preflight the release index or USB access.
 
-Use docs/INSTALL-INTERNAL-SAFE.md:
+Use docs/reference/INSTALL-INTERNAL-SAFE.md:
   1. boot host-backed Linux and wipe /dev/asp0n1 from the guest;
   2. power off, enter DFU, run scripts/ibss-install-pty.sh.
 
