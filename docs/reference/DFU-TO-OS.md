@@ -74,10 +74,13 @@ port reset.
 
 The 03:18 hands-off attempt (`20261218-031728`) has no `-19`, but it failed
 earlier, after `SETUP` and before `SPRAY`/`PATCH`, with `Waiting for the USB
-handle` and repeated `-110` config-read timeouts. It never tested the
-post-PATCH hands-off path. The script defaults to `PATCH_TIMING=auto` (hands
-off) and only relays Orchard's messages. A manual `PATCH_TIMING="0 1 6 7"`
-countdown exists only as an explicit experiment.
+handle` and repeated `-110` config-read timeouts. The 03:46 hands-off attempt
+(`20261218-034556`) reached `PATCH`, then re-enumerated as plain `1227` with
+`-110` timeouts, blocked Orchard's port reset for 54 s, and ended in Recovery
+`1281`. Compare with the multiple 2026-12-06 PATCH misses before the 20:21
+success. The script defaults to `PATCH_TIMING=auto` (hands off) and only
+relays Orchard's messages. A manual `PATCH_TIMING="0 1 6 7"` countdown exists
+only as an explicit experiment.
 
 If the device stays away, let Orchard finish its three port resets; if it
 reports `gave up` / `tool time limit is up`, press Ctrl-C, do **not** press Enter

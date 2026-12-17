@@ -1,6 +1,6 @@
 # Agent handoff — iPad Air 1 boot chain
 
-Last updated: **2026-12-18 03:27**.
+Last updated: **2026-12-18 03:54**.
 
 ## Goal
 
@@ -44,7 +44,8 @@ The gaster route kept reaching PATCH and then failing to reach PWND.
 - `scripts/core/usb-dfu-configure.py` now sets config 1 on every `1227` while an installer runs. It stops on exit.
 - checkra1n 0.1337.3 with its own Pongo was also tried. Same result: `Checkmate!`, then Recovery `1281` instead of Pongo `4141`. **The checkra1n route is closed.** checkm8 works on this A7. The Pongo handover does not.
 - The 02:41 ibss try (cold DFU, manual countdown followed) reached `SETUP won after 77 tries, 0 bytes`, `SPRAY`, `PATCH`. The manual unplugs produced `descriptor/start: -19`; the iPad came back as Recovery `1281` and stayed there through three port resets. The port reset itself was fine. The BootROM had already started iBoot, so no PWND state was left.
-- The 03:18 hands-off try (`20261218-031728`, new `PATCH_TIMING=auto` code) failed **before** `SPRAY`/`PATCH`. Gaster won `SETUP` after 904 attempts (`0 to 2048 bytes went out`), then only printed `[libusb] Waiting for the USB handle`. Orchard's port resets 1–3 arrived at 48.3/91.8/97.4 s after the drop, kernel showed repeated `unable to read config index 0 descriptor/start: -110`, and gaster hit its 120 s limit. There was no manual unplug, no `Stage: SPRAY`/`Stage: PATCH`, and no `PWND:[gaster]`. So the hands-off PATCH sequence has still not been exercised on hardware; this run was a SETUP/re-enumeration miss. Keep the logs, cold DFU, and retry unchanged.
+- The 03:18 hands-off try (`20261218-031728`, new `PATCH_TIMING=auto` code) failed **before** `SPRAY`/`PATCH`. Gaster won `SETUP` after 904 attempts (`0 to 2048 bytes went out`), then only printed `[libusb] Waiting for the USB handle`. Orchard's port resets 1–3 arrived at 48.3/91.8/97.4 s after the drop, kernel showed repeated `unable to read config index 0 descriptor/start: -110`, and gaster hit its 120 s limit. There was no manual unplug, no `Stage: SPRAY`/`Stage: PATCH`, and no `PWND:[gaster]`. So that run was a pre-`SPRAY` SETUP/re-enumeration miss.
+- The 03:46 hands-off try (`20261218-034556`) did reach PATCH: SETUP won after 75 attempts (`0 bytes out`), SPRAY at 03:46:06–12, `Stage: PATCH` at 03:46:12 (`PATCH_TIMING=auto`, hands off). After PATCH reset the device re-enumerated as plain `05ac:1227` (#101/#102), not `PWND:[gaster]`; kernel showed two config-read `-110` timeouts, `attempt power cycle`, then `device descriptor read/8: -110` for ~45 s. Orchard's port-reset 1 was logged only at 54.0 s after the drop (the sysfs write blocked while the kernel held enumeration); the device appeared as Recovery `05ac:1281`, Orchard tried resets 2–3, then gaster hit its 120 s limit at 03:48:07. Stage 20 failed at 03:48:09. There was no `-19` and no physical unplug. This is the same PATCH-miss signature as the failed 2026-12-06 attempts (19:25, 19:38, 20:10, 20:15) before the 20:21 success, not a script action error; the hands-off PATCH path has now been exercised and did not yield PWND on this try.
 - Host had been up since 19:15 (7+ hours, dozens of port resets). The next untried variable is a host reboot for fresh USB state.
 
 ## Script state after the 2026-12-18 attempts
@@ -59,8 +60,12 @@ countdown was causing those failures, not fixing them.
 
 The later hands-off attempt `20261218-031728` has zero `-19` (no one touched
 the cable) and failed earlier, at the end of `SETUP` / entry to `SPRAY`, with
-`-110` config-read timeouts. That is a different failure: gaster never reached
-`Stage: SPRAY` or `Stage: PATCH`.
+`-110` config-read timeouts. Attempt `20261218-034556` then reached `PATCH`
+with `PATCH_TIMING=auto` and still missed `PWND:[gaster]`: the device came
+back as plain `1227`, timed out on config reads, stayed in descriptor
+timeouts, and eventually appeared as Recovery `1281`. This matches the
+ordinary missed-PATCH pattern seen on 2026-12-06 (several failures before the
+20:21 success), not a manual replug error.
 
 The manual unplug countdown (`0 1 6 7`) is no longer the default. `lib/patch.sh`
 now defaults to `PATCH_TIMING=auto`, which strictly follows Orchard's own
@@ -102,12 +107,12 @@ grep -E '^(STAGE|STATUS|NOTE|UPDATED)=' state/pipeline-state.env
 journalctl -k --since '-15 min' | grep -E 'usb [0-9]-[0-9.]+|PWND'
 ```
 
-Facts from 2026-12-18 03:27:
+Facts from 2026-12-18 03:54:
 
 - No pipeline, installer, Orchard, or boot-engine process runs. Lock is FREE.
-- Checkpoint: `20-boot` `failed` (`note=exit 1`, run `20261218-031728`). Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk`.
+- Checkpoint: `20-boot` `failed` (`note=exit 1`, run `20261218-034556`). Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk`.
 - Gates still set: `BOOT_OK WIPE_OK POWEROFF_OK DFU2_OK`. Internal storage is wiped. There is no OS on the iPad.
-- Latest run `20261218-031728` failed at 03:20:36 before `SPRAY`/`PATCH`; the broken `1227` device disappeared after gaster timed out. `lsusb -d 05ac:` is empty now. Power the iPad off and enter a cold DFU before the next try.
+- Latest run `20261218-034556` failed at 03:48:09 after a PATCH miss (hands off). The iPad is currently on USB in Recovery **`05ac:1281`** (device 110). Power it off 10–15 s and enter a cold DFU before the next try.
 - Host: NixOS, kernel 7.3.9, `drivers_autoprobe=1`, `usbmuxd` stopped by the pipeline (cleanup restores it). Host has been up since 2026-12-17 16:37; previous successful boot was on kernel 7.3.7.
 
 ## Where it used to stop
