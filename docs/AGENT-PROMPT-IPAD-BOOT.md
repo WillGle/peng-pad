@@ -1,6 +1,6 @@
 # Agent handoff — iPad Air 1 boot chain
 
-Last updated: **2026-12-18 03:54**.
+Last updated: **2026-12-18 04:02**.
 
 ## Goal
 
@@ -46,6 +46,7 @@ The gaster route kept reaching PATCH and then failing to reach PWND.
 - The 02:41 ibss try (cold DFU, manual countdown followed) reached `SETUP won after 77 tries, 0 bytes`, `SPRAY`, `PATCH`. The manual unplugs produced `descriptor/start: -19`; the iPad came back as Recovery `1281` and stayed there through three port resets. The port reset itself was fine. The BootROM had already started iBoot, so no PWND state was left.
 - The 03:18 hands-off try (`20261218-031728`, new `PATCH_TIMING=auto` code) failed **before** `SPRAY`/`PATCH`. Gaster won `SETUP` after 904 attempts (`0 to 2048 bytes went out`), then only printed `[libusb] Waiting for the USB handle`. Orchard's port resets 1–3 arrived at 48.3/91.8/97.4 s after the drop, kernel showed repeated `unable to read config index 0 descriptor/start: -110`, and gaster hit its 120 s limit. There was no manual unplug, no `Stage: SPRAY`/`Stage: PATCH`, and no `PWND:[gaster]`. So that run was a pre-`SPRAY` SETUP/re-enumeration miss.
 - The 03:46 hands-off try (`20261218-034556`) did reach PATCH: SETUP won after 75 attempts (`0 bytes out`), SPRAY at 03:46:06–12, `Stage: PATCH` at 03:46:12 (`PATCH_TIMING=auto`, hands off). After PATCH reset the device re-enumerated as plain `05ac:1227` (#101/#102), not `PWND:[gaster]`; kernel showed two config-read `-110` timeouts, `attempt power cycle`, then `device descriptor read/8: -110` for ~45 s. Orchard's port-reset 1 was logged only at 54.0 s after the drop (the sysfs write blocked while the kernel held enumeration); the device appeared as Recovery `05ac:1281`, Orchard tried resets 2–3, then gaster hit its 120 s limit at 03:48:07. Stage 20 failed at 03:48:09. There was no `-19` and no physical unplug. This is the same PATCH-miss signature as the failed 2026-12-06 attempts (19:25, 19:38, 20:10, 20:15) before the 20:21 success, not a script action error; the hands-off PATCH path has now been exercised and did not yield PWND on this try.
+- The 03:57 hands-off retry (`20261218-035646`) repeated the same PATCH miss. SETUP won after only 7 attempts (`0 bytes`), PATCH at 03:57:19, then plain `1227` re-enumeration, `-110` config/descriptor timeouts, Orchard port-reset 1 blocked until 53.8 s after the drop, and gaster 120 s timeout at 03:59:14. Stage 20 failed at 03:59:16; the device disappeared from USB after the failed enumeration. No `-19`, no physical unplug, script followed the hands-off sequence.
 - Host had been up since 19:15 (7+ hours, dozens of port resets). The next untried variable is a host reboot for fresh USB state.
 
 ## Script state after the 2026-12-18 attempts
@@ -107,12 +108,12 @@ grep -E '^(STAGE|STATUS|NOTE|UPDATED)=' state/pipeline-state.env
 journalctl -k --since '-15 min' | grep -E 'usb [0-9]-[0-9.]+|PWND'
 ```
 
-Facts from 2026-12-18 03:54:
+Facts from 2026-12-18 04:02:
 
 - No pipeline, installer, Orchard, or boot-engine process runs. Lock is FREE.
-- Checkpoint: `20-boot` `failed` (`note=exit 1`, run `20261218-034556`). Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk`.
+- Checkpoint: `20-boot` `failed` (`note=exit 1`, run `20261218-035646`). Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk`.
 - Gates still set: `BOOT_OK WIPE_OK POWEROFF_OK DFU2_OK`. Internal storage is wiped. There is no OS on the iPad.
-- Latest run `20261218-034556` failed at 03:48:09 after a PATCH miss (hands off). The iPad is currently on USB in Recovery **`05ac:1281`** (device 110). Power it off 10–15 s and enter a cold DFU before the next try.
+- Latest run `20261218-035646` failed at 03:59:16 after another PATCH miss (hands off). The failed `1227` enumeration eventually dropped and `lsusb -d 05ac:` is now empty. Power the iPad off 10–15 s and enter a cold DFU before the next try.
 - Host: NixOS, kernel 7.3.9, `drivers_autoprobe=1`, `usbmuxd` stopped by the pipeline (cleanup restores it). Host has been up since 2026-12-17 16:37; previous successful boot was on kernel 7.3.7.
 
 ## Where it used to stop
