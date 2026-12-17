@@ -3,12 +3,15 @@
 #
 # The USB bus is authoritative, never a countdown:
 #   - after PATCH, the default is the proven manual 0/1/6/7 s replug
-#     countdown: unplug, plug back while holding Home and keep holding Home
-#     ~5 s, then repeat once; after that stay connected for PWND/iBSS;
-#   - manual mode disables Orchard's 10 s USB port-reset watcher in
-#     scripts/core/orchard-stable.sh so the two do not fight over the port;
+#     countdown: unplug, plug back, then repeat once; after that stay
+#     connected for PWND/iBSS. No Home-button action is part of the replug;
+#     Home+Power steps belong to entering DFU, not to the PATCH replug;
+#   - Orchard's own 10 s USB port-reset watcher stays enabled in both
+#     timings (proven 2026-12-06 20:21: PWND arrived via Orchard's port
+#     power-cycle ~12 s after PATCH). scripts/core/orchard-stable.sh must
+#     not export ORCHARD_PORT_RESET_SECONDS=0;
 #   - PATCH_TIMING=auto opts into Orchard's hands-off reset and port-reset
-#     sequence instead;
+#     sequence instead (no physical unplug at all);
 #   - after pwned DFU/iBSS starts, USB drops are normal and must not prompt;
 #   - a recovery prompt after a failure must not be auto-answered.
 #
@@ -124,10 +127,10 @@ _patch_helper_main() {
     _patch_sleep_until_ms "$deadline"
     printf '\a' >"$bell" 2>/dev/null || true
     case "$idx" in
-      1) notify_action "$scope" "[${off}s] UNPLUG NOW; press and HOLD Home" ;;
-      2) notify_action "$scope" "[${off}s] PLUG BACK NOW while holding Home; keep holding Home ~5s" ;;
-      3) notify_action "$scope" "[${off}s] UNPLUG AGAIN NOW; press and HOLD Home" ;;
-      4) notify_action "$scope" "[${off}s] PLUG BACK NOW while holding Home; keep holding Home ~5s, then hands off" ;;
+      1) notify_action "$scope" "[${off}s] UNPLUG NOW" ;;
+      2) notify_action "$scope" "[${off}s] PLUG BACK NOW" ;;
+      3) notify_action "$scope" "[${off}s] UNPLUG AGAIN NOW" ;;
+      4) notify_action "$scope" "[${off}s] PLUG BACK NOW (then hands off)" ;;
       *) notify_action "$scope" "[${off}s] NOW: step $idx" ;;
     esac
     if [ "$idx" -eq 2 ] && [ "${#t[@]}" -ge 3 ]; then
@@ -210,7 +213,7 @@ patch_watch_line() {
       if patch_timing_is_auto; then
         notify_info "$scope" "hands-off Orchard sequence: keep hands off the cable; gaster resets USB and Orchard resets the port after ~10 s if needed"
       else
-        notify_info "$scope" "manual replug countdown: hold the cable; [0s] unplug, [1s] plug back while holding Home ~5s, [6s] unplug, [7s] plug back while holding Home ~5s"
+        notify_info "$scope" "manual replug countdown: hold the cable; [0s] unplug, [1s] plug back, [6s] unplug, [7s] plug back (then hands off)"
       fi
       ;;
 
@@ -226,7 +229,7 @@ patch_watch_line() {
         local -a t=($(patch_timing_value))
         local last=${t[${#t[@]}-1]}
         PATCH_COUNTDOWN_UNTIL_MS=$(( $(_patch_now_ms) + (last + 3) * 1000 ))
-        notify_warn "$scope" "countdown starts now; get the cable and hold Home when plugging back"
+        notify_warn "$scope" "countdown starts now; get the cable"
         _patch_start_helper "$scope"
       fi
       ;;
@@ -254,16 +257,12 @@ patch_watch_line() {
 
     *"USB port reset: the device dropped after the exploit"*)
       _patch_countdown_active && return 0
-      if patch_timing_is_auto; then
-        notify_info "$scope" "Orchard sequence: waiting 10 s for the device, then it resets the USB port; keep hands off"
-      fi
+      notify_info "$scope" "Orchard sequence: waiting 10 s for the device, then it resets the USB port; keep hands off the cable"
       ;;
 
     *"USB port reset "[0-9]*)
       _patch_countdown_active && return 0
-      if patch_timing_is_auto; then
-        notify_info "$scope" "Orchard is resetting the USB port; keep hands off the cable"
-      fi
+      notify_info "$scope" "Orchard is resetting the USB port; keep hands off the cable"
       ;;
 
     *"USB now: no Apple device"*)

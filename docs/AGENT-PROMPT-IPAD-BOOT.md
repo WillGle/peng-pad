@@ -1,6 +1,6 @@
 # Agent handoff — iPad Air 1 boot chain
 
-Last updated: **2026-12-18 04:23**.
+Last updated: **2026-12-18 04:41**.
 
 ## Goal
 
@@ -26,8 +26,8 @@ Keep this exact setup for the boot route:
 1. `orchard-disklog` 0.3.15 build, SHA-256 `beb8d7a1c4f3f9d67d89fdbf46b8fd583627db41d5c4f82bcab89ae91e73d939`.
 2. The install route uses the same binary. `ibss-install-pty.sh` sets `ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog` when it is not set. The 20:30 install failed with `orchard-patched` 0.3.20 (SETUP won in 1 try, no PWND). The 20:21 boot used 0.3.15.
 3. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
-4. Default manual `PATCH_TIMING="0 1 6 7"`: unplug at 0 s, plug back at 1 s while holding Home and keep holding Home ~5 s; unplug at 6 s, plug back at 7 s while holding Home ~5 s. The post-PATCH window before Recovery is only ~3 s, so the countdown is anchored to gaster's `Unplug and replug the device now` line and runs in a detached helper. Follow the ACTION lines immediately.
-5. In manual mode `scripts/core/orchard-stable.sh` exports `ORCHARD_PORT_RESET_SECONDS=0` unless the caller set it, so Orchard's 10 s port-reset watcher cannot collide with the physical replug. `PATCH_TIMING=auto` is opt-in: hands off the cable, let gaster reset USB and Orchard reset the port itself. Never mix manual replug with Orchard port resets.
+4. Default manual `PATCH_TIMING="0 1 6 7"`: unplug at 0 s, plug back at 1 s; unplug at 6 s, plug back at 7 s. Plain replug, no Home-button action (Home+Power belongs to entering DFU). The post-PATCH window before Recovery is only ~3 s, so the countdown is anchored to gaster's `Unplug and replug the device now` line and runs in a detached helper. Follow the ACTION lines immediately.
+5. Orchard's 10 s port-reset watcher stays **enabled** (upstream default) in both timings; `scripts/core/orchard-stable.sh` must not export `ORCHARD_PORT_RESET_SECONDS=0`. In the proven 20:21 orchard log the operator replugs never re-enumerated the device; PWND arrived via Orchard's port power-cycle at +12.3 s after PATCH. Run `20261218-042506` disabled it and the device stayed absent for the full 120 s limit. `PATCH_TIMING=auto` is opt-in: hands off the cable, let gaster reset USB and Orchard reset the port itself.
 6. The boot profile keeps the full `udevadm trigger --subsystem-match=usb` used by the 20:21 run; it is not narrowed to one vendor.
 7. The run used USB path `1-2`. The port was not the cause.
 
@@ -70,18 +70,41 @@ The later hands-off mode (`PATCH_TIMING=auto`) runs:
   and ended in Recovery `1281` or device loss. This matches the ordinary
   missed-PATCH pattern seen on 2026-12-06 before the 20:21 success.
 
+Two hardware runs after the revert below (2026-12-18 04:32 on port `1-1`,
+run `20261218-043234`, SETUP won after 45 attempts; 04:36 on port `1-2`,
+run `20261218-043641`, SETUP won after 1114 attempts) reproduced the proven
+Orchard sequence exactly — PATCH, replug countdown, Orchard port resets
+1–3 fired, gave up — and missed PWND identically: the kernel loops
+`device descriptor read -110/-90` for ~96 s after PATCH, Orchard's reset
+write is blocked ~40 s (reset 1 logged 49.5/49.9 s after the drop vs 11.9 s
+in the proven run), then the BootROM falls to Recovery `1281`. Ruled out by
+these runs: USB port (`1-1` and `1-2` fail identically), SETUP attempt
+count (1114 ≈ the proven 1120), MFI driver binding and `-110` retries
+(both present in the proven win, where PWND enumerated at +11 s). The two
+remaining confounded variables are the host kernel (7.3.9 now; both Dec 6
+wins ran **7.3.7** per `journalctl --list-boots`, boots −5/−6 — an older
+preflight comment claiming 7.3.6 wins was wrong and has been corrected)
+and host uptime/state (wins were 15 and 66 min after a reboot; Dec 18
+attempts ran 9.5–12 h after the Dec 17 16:37 reboot). Next single test:
+reboot the host on 7.3.9 and retry within ~30 min; if the identical
+`-110` loop recurs, boot gen37 (7.3.8, oldest retained — no 7.3.7
+generation is retained any more).
+
 The code has been fixed before the next hardware try (offline suite passes;
-no hardware run since these fixes):
+the two runs above are the hardware evidence since the revert):
 
 - Default is the proven manual countdown `PATCH_TIMING="0 1 6 7"` again;
   `PATCH_TIMING=auto` is explicit opt-in only.
-- The four ACTION lines instruct the operator to press/HOLD Home and keep
-  holding Home ~5 s on both plug-in steps.
+- Correction (2026-12-18, after run `20261218-042506`): the Home-hold replug
+  text and the manual-mode `ORCHARD_PORT_RESET_SECONDS=0` export added in
+  `84c8a25` were mistaken. The 04:25 run followed them exactly (countdown
+  fired 0/1/6/7 s, operator replugged with Home held) and still missed PWND:
+  the orchard log has zero port-reset lines, the kernel stalled on `-110`/
+  `-90` enumeration after the replugs, and gaster hit its 120 s limit. Both
+  inventions are reverted: plain replug text (as proven) and Orchard's
+  port-reset watcher back at its upstream default in both timings.
 - Orchard state lines no longer prompt a physical replug before gaster's
   `Unplug and replug` line, and are suppressed during the active countdown.
-- `scripts/core/orchard-stable.sh` exports `ORCHARD_PORT_RESET_SECONDS=0` in
-  manual mode unless the caller set it, so Orchard's port-reset watcher cannot
-  collide with the physical replug. Auto mode leaves Orchard's reset in place.
 - Watchers, tails, the countdown helper, the USB-config helper and stage
   polling loops are pinned to housekeeping CPU 0 (`lib/cpu.sh`), leaving core
   15 free for gaster under `--busy-cpu`.
@@ -90,7 +113,14 @@ no hardware run since these fixes):
 - `pipeline/stages/20-boot.sh`: `Press Enter when ready` comes **before**
   applying the USB profile; profile + launch happen back-to-back.
 - `pipeline/engine/boot-engine.sh`: cleanup kills the watcher process tree and
-  replug helper; no orphan `boot-engine.sh`/`tail` remains.
+  replug helper.
+- `pipeline/stages/20-boot.sh` tty tail now runs with `9>&-` (closing the
+  pipeline lock fd, as stage 80 already did) plus a kill-children trap: the
+  tail previously survived every failed stage, kept holding the lock, and
+  blocked the next run (seen three times on 2026-12-18; had to be killed by
+  hand). If `./pipeline/run.sh --status` says `lock: HELD` with no pipeline
+  process running, check `ls -l /proc/[0-9]*/fd/* | grep pipeline.lock` for
+  a stray `tail -F ...20-boot-engine.out`.
 - `pipeline/lib.sh`, `lib/usb.sh`: USB wait polling is 1 s again, matching the
   proven run.
 - `scripts/core/preflight-ipad-boot.sh` and `lib/image.sh`: default image and
@@ -115,14 +145,14 @@ grep -E '^(STAGE|STATUS|NOTE|UPDATED)=' state/pipeline-state.env
 journalctl -k --since '-15 min' | grep -E 'usb [0-9]-[0-9.]+|PWND'
 ```
 
-Facts from 2026-12-18 04:23:
+Facts from 2026-12-18 04:41:
 
-- No pipeline, installer, Orchard, or boot-engine process runs. Lock is FREE.
-- Checkpoint: `10-dfu` `failed` (`note=interrupted`, run `20261218-040605`; it was interrupted at 04:07 before Orchard/gaster ever started). Gates: none. Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk`.
-- USB now shows one fresh cold-DFU device: `05ac:1227` on `1-1`, serial has `IBFL:1C` and no `PWND:[gaster]`. The read-only install preflight at 04:22 saw `iPad in DFU (05ac:1227)`. If `./debug/dfu.sh` says the DFU session is stale/unconfigured, power it off 10–15 s and re-enter cold DFU before running.
-- Latest exploit attempt remains `20261218-035646`, failed at 03:59:16 after a hands-off PATCH miss. The 04:06 run did not reach stage 20, so there is no new exploit evidence.
-- Host: NixOS, kernel 7.3.9, `drivers_autoprobe=1`, `usbmuxd` stopped by the pipeline (cleanup restores it). Host has been up since 2026-12-17 16:37; previous successful boot was on kernel 7.3.7.
-- `scripts/core/orchard-stable.sh` exports `ORCHARD_PORT_RESET_SECONDS=0` now for default manual timing. This is intentional and part of the fix; do not unset it while keeping `PATCH_TIMING="0 1 6 7"`.
+- No pipeline, installer, Orchard, or boot-engine process runs. Lock is FREE (three orphan stage-20 tty tails from the failed runs below were killed by hand; the fd-9 leak is fixed in code).
+- Checkpoint: `20-boot` `failed` (run `20261218-043641`, port `1-2`). Gates: none. Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk` after a cold DFU.
+- USB now shows the iPad in Recovery `05ac:1281` on `1-2` (leftover from the last failed attempt) — power it off 10–15 s and enter a cold DFU before any retry.
+- Latest exploit attempts: `20261218-043234` (04:32, port `1-1`) and `20261218-043641` (04:36, port `1-2`), both failed at 20-boot after reproducing the proven sequence but stalling in post-PATCH kernel enumeration (`-110` loop → Recovery). See the post-revert runs note above.
+- Host: NixOS, kernel 7.3.9 (gen38), `drivers_autoprobe=1`, `usbmuxd` stopped by the pipeline (cleanup restores it). Host has been up since 2026-12-17 16:37 (~12 h at last attempt); both successful boots ran kernel 7.3.7, 15–66 min after a reboot.
+- `scripts/core/orchard-stable.sh` must NOT export `ORCHARD_PORT_RESET_SECONDS=0`. The upstream 10 s port-reset watcher stays enabled in manual mode; it delivered PWND in the proven run. (An earlier 2026-12-18 note here said the opposite; that was wrong — see the correction above and run `20261218-042506`.)
 
 ## Where it used to stop
 
@@ -166,12 +196,12 @@ The default is the manual 0/1/6/7 s countdown with Home held on both plug-ins:
 
 | Log line | Script behavior |
 | --- | --- |
-| `Stage: PATCH` | STEP + INFO: hold the cable; countdown `[0s]` unplug+HOLD Home, `[1s]` plug back, `[6s]` unplug+HOLD Home, `[7s]` plug back |
-| `Unplug and replug the device now` | starts the detached countdown helper; ACTIONs include `press and HOLD Home` |
-| plug ACTION lines | `PLUG BACK NOW while holding Home; keep holding Home ~5s` (both cycles) |
+| `Stage: PATCH` | STEP + INFO: hold the cable; countdown `[0s]` unplug, `[1s]` plug back, `[6s]` unplug, `[7s]` plug back |
+| `Unplug and replug the device now` | starts the detached countdown helper |
+| plug ACTION lines | `PLUG BACK NOW` (both cycles, plain replug; no Home action) |
 | `[10s] DONE` | stay connected; helper watches USB for PWND/iBSS |
 | `Now you can boot untrusted images.` | OK: pwned DFU reached |
-| `USB port reset ...` | in manual mode Orchard's watcher is disabled (`ORCHARD_PORT_RESET_SECONDS=0`) |
+| `USB port reset ...` | Orchard's watcher is enabled (upstream default) in both timings; hands off the cable while it power-cycles the port |
 | `gave up` / `tool time limit is up` | FAIL + cold-DFU ACTION |
 
 Orchard state lines are suppressed during the active countdown and do not prompt
@@ -225,15 +255,15 @@ Then run the boot chain once:
 `--new-run` starts at `00-preflight` (read-only); do not add `--from 10-dfu` to a `--new-run` command. If the iPad is already in DFU, stage 10 detects it and continues without another prompt.
 
 Run it in tmux. Stage 10 needs sudo. The script defaults to manual PATCH timing:
-hold the cable ready and follow each ACTION line. On each plug-in step, HOLD
-Home and keep holding Home ~5 s. Do not unplug at `Stage: PATCH` before the
+hold the cable ready and follow each ACTION line (plain unplug/plug back; no
+Home-button action during the replug). Do not unplug at `Stage: PATCH` before the
 countdown starts, and never press Enter at a recovery prompt.
 
 | Message | Do |
 | --- | --- |
 | `Stage: PATCH` / `manual replug countdown` | hold the cable; get ready for `[0s]` |
-| `[0s] UNPLUG NOW...` / `[6s] UNPLUG AGAIN NOW...` | unplug now; press and HOLD Home |
-| `[1s] PLUG BACK NOW...` / `[7s] PLUG BACK NOW...` | plug back while holding Home; keep holding Home ~5s |
+| `[0s] UNPLUG NOW` / `[6s] UNPLUG AGAIN NOW` | unplug now |
+| `[1s] PLUG BACK NOW` / `[7s] PLUG BACK NOW` | plug back in |
 | `[10s] DONE...` | keep hands off the cable; stay connected |
 | `pwned DFU reached` / `Now you can boot untrusted images.` / iBSS | stay connected; drops are normal |
 | `gaster/Orchard did not reach PWND` / recovery prompt | Ctrl-C, **never Enter**, power off, cold DFU |

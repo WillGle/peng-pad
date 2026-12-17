@@ -85,7 +85,7 @@ command -v setsid >/dev/null 2>&1 || {
 if patch_timing_is_auto; then
   notify_action "$SCOPE" "at PATCH: keep hands off the cable; Orchard resets USB and the port itself"
 else
-  notify_action "$SCOPE" "at PATCH follow the manual replug countdown; HOLD Home while plugging back and keep holding Home ~5s"
+  notify_action "$SCOPE" "at PATCH follow the manual replug countdown; repeat once"
 fi
 notify_step "$SCOPE" "starting scripts/core/orchard-stable.sh launch --ibss for the installed system"
 setsid bash -c '

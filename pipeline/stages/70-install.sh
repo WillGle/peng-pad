@@ -100,7 +100,7 @@ if patch_timing_is_auto; then
   notify_action "$SCOPE" "at PATCH: keep hands off the cable; Orchard resets USB and the port itself"
   notify_action "$SCOPE" "do NOT unplug: physical unplugs interrupt enumeration; wait for PWND or the tool's failure line"
 else
-  notify_action "$SCOPE" "at PATCH follow the manual replug countdown; HOLD Home while plugging back and keep holding Home ~5s; repeat once"
+  notify_action "$SCOPE" "at PATCH follow the manual replug countdown; repeat once"
   notify_action "$SCOPE" "if it fails press Ctrl-C; never press Enter at a recovery prompt"
 fi
 notify_step "$SCOPE" "running the proven installer (ASSUME_YES=1; its own ERASE prompt is already satisfied)"

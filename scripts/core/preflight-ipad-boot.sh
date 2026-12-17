@@ -36,12 +36,18 @@ echo "mode:    $MODE (profile $PROFILE, context $CONTEXT)"
 echo "host:    kernel $(uname -r); system $(readlink -f /run/current-system 2>/dev/null || echo '?')"
 echo
 
-# 0. Host kernel. Every recorded success ran linux 7.3.6; every pwned-DFU
-# failure after the 2026-12-05 01:54 reboot ran 7.3.7. Warn rather than fail:
-# the operator may be testing that hypothesis deliberately.
+# 0. Host kernel. Correction (2026-12-18, from journalctl --list-boots):
+# both recorded successes (2026-12-06 15:26 and 20:21) ran linux 7.3.7; an
+# older version of this comment claiming 7.3.6 wins was wrong. Every
+# 2026-12-18 PATCH attempt ran 7.3.9 and stalled in post-PATCH enumeration
+# (-110 descriptor loop -> Recovery) on both USB ports, in auto and manual
+# timing, with Orchard port reset on and off. No PWND success is recorded
+# on 7.3.9. Warn rather than fail: the operator may be testing deliberately
+# (e.g. a fresh-host-reboot retry on 7.3.9 to separate uptime from kernel).
+# No 7.3.7 generation is retained any more; oldest retained is gen37 (7.3.8).
 case "$(uname -r)" in
-  7.3.7*)
-    note "host kernel $(uname -r) is the known pwned-DFU regression; use NixOS generation 5 (linux 7.3.6) for hardware boot tests"
+  7.3.9*)
+    note "host kernel $(uname -r) has no recorded PWND success; all 2026-12-18 attempts stalled at PATCH enumeration. Wins ran 7.3.7; try a fresh reboot retry, or gen37 (7.3.8)"
     ;;
   *)
     pass "host kernel $(uname -r)"

@@ -15,15 +15,13 @@ fi
 RAM_KNOWN="$HOME/.cache/orchard/private/ram-ssh/network_known_hosts"
 LIB=/nix/store/qfqamgswkdrm9klxw335dwcazlc5r2v9-libusb-1.0.29/lib
 export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-# Manual 0/1/6/7 replug and Orchard's 10 s port-reset watcher both touch the
-# same USB port; when they collide the device lands in Recovery instead of
-# pwned DFU. Manual timing is the default, so disable Orchard's port reset
-# unless the caller opts into PATCH_TIMING=auto or sets
-# ORCHARD_PORT_RESET_SECONDS explicitly.
-if [ "${PATCH_TIMING:-0 1 6 7}" != auto ] &&
-   [ -z "${ORCHARD_PORT_RESET_SECONDS+x}" ]; then
-  export ORCHARD_PORT_RESET_SECONDS=0
-fi
+# Keep Orchard's upstream port-reset watcher enabled (default 10 s, up to
+# 3 resets). The proven 2026-12-06 20:21 boot had it enabled and PWND arrived
+# via Orchard's port power-cycle ~12 s after PATCH (orchard log 027.1), while
+# the operator's physical replugs alone never re-enumerated the device.
+# Run 20261218-042506 exported =0 from here and the device stayed absent for
+# the full 120 s gaster limit. A caller may still set
+# ORCHARD_PORT_RESET_SECONDS explicitly to override the default.
 
 # doctor/setup list host tools, including Podman, which only building uses.
 # This host builds nothing through Podman, so those two commands run a

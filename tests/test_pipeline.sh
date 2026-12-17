@@ -585,7 +585,7 @@ if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG'; then
 else
   ok "manual absent state does not prompt a replug before the countdown"
 fi
-# The detached helper itself asks for the documented Home-hold replug steps.
+# The detached helper itself asks for the proven plain replug steps.
 run_cmd env PATCH_TIMING="0 1 2 3" PATCH_POST_WAIT=-10 bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
@@ -594,11 +594,16 @@ run_cmd env PATCH_TIMING="0 1 2 3" PATCH_POST_WAIT=-10 bash -c '
   _patch_helper_main test
 ' _ "$ROOT"
 assert_rc "manual countdown helper emits its four steps" 0
-assert_contains "manual countdown first step unplugs and holds Home" "UNPLUG NOW; press and HOLD Home" "$LAST_OUT"
-assert_contains "manual countdown plug step holds Home while plugging back" "PLUG BACK NOW while holding Home; keep holding Home ~5s" "$LAST_OUT"
-[ "$(printf '%s\n' "$LAST_OUT" | grep -c 'keep holding Home ~5s')" = 2 ] &&
-  ok "manual countdown asks to hold Home ~5s on both plugs" ||
-  not_ok "manual countdown Home-hold appears twice" "$LAST_OUT"
+assert_contains "manual countdown first step unplugs" "UNPLUG NOW" "$LAST_OUT"
+assert_contains "manual countdown plug step plugs back" "PLUG BACK NOW" "$LAST_OUT"
+[ "$(printf '%s\n' "$LAST_OUT" | grep -c 'PLUG BACK NOW')" = 2 ] &&
+  ok "manual countdown plugs back twice" ||
+  not_ok "manual countdown plug-back steps" "$LAST_OUT"
+if printf '%s\n' "$LAST_OUT" | grep -qi 'hold'; then
+  not_ok "manual countdown has no invented Home-hold instruction" "$LAST_OUT"
+else
+  ok "manual countdown has no invented Home-hold instruction"
+fi
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
@@ -703,9 +708,9 @@ run_cmd bash -c '
 ' _ "$ROOT" "$TEST_TMP/replug-helper-test.pid"
 assert_rc "default manual PATCH countdown runs in the background and is cleaned up" 0
 assert_contains "manual PATCH watcher returns without blocking on the countdown" "elapsed=" "$LAST_OUT"
-# The Orchard wrapper disables Orchard's own 10 s port-reset watcher while
-# manual timing is active, leaves it alone for auto, and honors an explicit
-# callback setting.
+# The Orchard wrapper leaves Orchard's own 10 s port-reset watcher at its
+# upstream default in both timings (the proven boot needed it), and honors an
+# explicit caller setting.
 orchard_stub="$TEST_TMP/orchard-stable-stub"
 mkdir -p "$orchard_stub"
 cat >"$orchard_stub/orig" <<'EOF'
@@ -723,7 +728,7 @@ run_cmd env -u PATCH_TIMING -u ORCHARD_PORT_RESET_SECONDS \
   ORCHARD_ORIG="$orchard_stub/orig" ORCHARD_PATCHED="$orchard_stub/patched" \
   "$ROOT/scripts/core/orchard-stable.sh" launch --ibss
 assert_rc "orchard-stable runs with the manual default" 0
-assert_contains "orchard-stable disables Orchard port reset in manual mode" "port_reset=0" "$LAST_OUT"
+assert_contains "orchard-stable leaves Orchard port reset at the upstream default in manual mode" "port_reset=unset" "$LAST_OUT"
 run_cmd env -u ORCHARD_PORT_RESET_SECONDS PATCH_TIMING=auto \
   ORCHARD_ORIG="$orchard_stub/orig" ORCHARD_PATCHED="$orchard_stub/patched" \
   "$ROOT/scripts/core/orchard-stable.sh" launch --ibss
@@ -786,12 +791,13 @@ grep -q 'cpu_pin_self' "$ROOT/lib/patch.sh" &&
   grep -q 'cpu_housekeeping tail' "$ROOT/pipeline/stages/20-boot.sh" &&
   ok "watchers, polling loops and the countdown helper use the housekeeping CPU" ||
   not_ok "housekeeping CPU isolation is incomplete"
-grep -q 'HOLD Home' "$ROOT/pipeline/engine/boot-engine.sh" &&
-  grep -q 'HOLD Home' "$ROOT/pipeline/stages/20-boot.sh" &&
-  grep -q 'HOLD Home' "$ROOT/pipeline/stages/70-install.sh" &&
-  grep -q 'HOLD Home' "$ROOT/pipeline/stages/80-boot-installed.sh" &&
-  ok "operator prompts explain the manual Home-hold replug" ||
-  not_ok "operator prompts are missing the manual Home-hold replug"
+if grep -q 'HOLD Home' "$ROOT/pipeline/engine/boot-engine.sh" "$ROOT/pipeline/stages/20-boot.sh" \
+     "$ROOT/pipeline/stages/70-install.sh" "$ROOT/pipeline/stages/80-boot-installed.sh" \
+     "$ROOT/lib/patch.sh"; then
+  not_ok "operator prompts have no invented Home-hold replug"
+else
+  ok "operator prompts have no invented Home-hold replug"
+fi
 grep -q 'hold Home+Power together 10s' "$ROOT/pipeline/stages/60-dfu.sh" &&
   grep -q 'keep holding Home 10s' "$ROOT/pipeline/stages/60-dfu.sh" &&
   grep -q 'keep holding Home ~10 s' "$ROOT/scripts/core/ibss-install-pty.sh" &&

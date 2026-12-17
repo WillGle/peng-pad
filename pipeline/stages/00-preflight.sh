@@ -149,8 +149,10 @@ else
   ok "apple_mfi_fastcharge unloaded"
 fi
 case "$(uname -r)" in
-  7.3.7*)
-    warn "host kernel $(uname -r) is the known pwned-DFU regression; prefer linux 7.3.6"
+  7.3.9*)
+    # No recorded PWND success on 7.3.9 (all 2026-12-18 attempts stalled at
+    # PATCH enumeration); recorded wins ran 7.3.7. See preflight-ipad-boot.sh.
+    warn "host kernel $(uname -r) has no recorded PWND success; wins ran 7.3.7 (gen37/7.3.8 is oldest retained)"
     ;;
   *)
     ok "host kernel $(uname -r)"

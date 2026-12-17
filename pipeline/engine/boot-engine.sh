@@ -453,7 +453,7 @@ fi
 if patch_timing_is_auto; then
   log "PATCH timing: auto (hands off; Orchard port resets stay enabled)"
 else
-  log "PATCH timing: manual '$(patch_timing_value)'; Orchard port reset disabled unless ORCHARD_PORT_RESET_SECONDS is set"
+  log "PATCH timing: manual '$(patch_timing_value)'; Orchard port reset stays enabled (upstream default)"
 fi
 
 stage_watcher() {
@@ -522,7 +522,7 @@ log "PATCH watcher active; tailing $ORCHARD_LOG"
 if patch_timing_is_auto; then
   notify_action replug "at PATCH: keep hands off the cable; Orchard resets USB and the port itself; follow the device-state ACTION"
 else
-  notify_action replug "at PATCH: follow the manual countdown ACTION; HOLD Home while plugging back and keep holding Home ~5s; never press Enter at a recovery prompt"
+  notify_action replug "at PATCH: follow the manual countdown ACTION: unplug, plug back, unplug again, plug back; never press Enter at a recovery prompt"
 fi
 log "starting Orchard at $(date -Is)"
 "${LAUNCH[@]}" 2>&1 | stdout_filter

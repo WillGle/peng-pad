@@ -136,9 +136,14 @@ notify_info "$SCOPE" "engine pid=$pid output=$outfile"
 # source of truth.
 tty_tail_pid=""
 if [ -r /dev/tty ] && [ -w /dev/tty ]; then
-  cpu_housekeeping tail -n +1 -F "$outfile" >/dev/tty 2>&1 &
+  # 9>&- : never let the tail inherit the pipeline lock fd; a surviving tail
+  # would hold the lock and block the next run (stage 80 already does this).
+  cpu_housekeeping tail -n +1 -F "$outfile" >/dev/tty 2>&1 9>&- &
   tty_tail_pid=$!
-  trap 'kill "$tty_tail_pid" 2>/dev/null || true' EXIT INT TERM
+  # Kill the tty tail and any other stage children on every exit path: the
+  # tail otherwise survives a failed stage, keeps the pipeline lock fd, and
+  # blocks the next run (seen 2026-12-18 twice).
+  trap 'kill "$tty_tail_pid" 2>/dev/null || true; pipeline_kill_children' EXIT INT TERM
 fi
 
 # The engine runs preflight with no root, then asks this stage to apply the USB
@@ -159,7 +164,7 @@ while :; do
       if patch_timing_is_auto; then
         notify_action "$SCOPE" "at PATCH keep hands off: Orchard resets USB and the port itself; do not unplug"
       else
-        notify_action "$SCOPE" "at PATCH follow the countdown: UNPLUG, plug back holding Home ~5s, then repeat; never press Enter at a recovery prompt"
+        notify_action "$SCOPE" "at PATCH follow the countdown: UNPLUG, plug back, then repeat once; never press Enter at a recovery prompt"
       fi
       printf 'Press Enter when ready: '
       read -r _ || true
@@ -192,7 +197,7 @@ notify_info "$SCOPE" "waiting for the configured 05ac:1014 gadget (up to ${BOOT_
 if patch_timing_is_auto; then
   notify_action "$SCOPE" "keep hands off the cable: at PATCH Orchard resets USB and the port itself"
 else
-  notify_action "$SCOPE" "keep the cable ready: at PATCH follow the replug countdown; HOLD Home while plugging back ~5s; never press Enter at a recovery prompt"
+  notify_action "$SCOPE" "keep the cable ready: at PATCH follow the replug countdown; never press Enter at a recovery prompt"
 fi
 
 if ! wait_single_product 1014 "${BOOT_WAIT_SECONDS:-900}" "$SCOPE" "$pid" "$outfile" "$statusfile"; then
