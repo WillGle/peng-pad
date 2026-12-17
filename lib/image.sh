@@ -62,9 +62,16 @@ image_sums_for() {
 # SHA256SUMS file, or nothing.
 image_expected_sha256() {
   local img=$1 sums
-  sums=$(image_sums_for "$img")
+  sums=$(image_sums_for "$img") || return 1
   [ -n "$sums" ] || return 1
-  awk -v path="$img" '$2 == path { print $1; found = 1 } END { exit !found }' "$sums"
+  awk -v path="$img" -v base="$(basename "$img")" '
+    $2 == path { print $1; found = 1; exit }
+    {
+      n = split($2, parts, "/")
+      if (parts[n] == base && fallback == "") fallback = $1
+    }
+    END { if (!found && fallback != "") print fallback }
+  ' "$sums"
 }
 
 image_size() {

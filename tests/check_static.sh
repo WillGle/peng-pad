@@ -61,6 +61,17 @@ done < <(find "$ROOT" -maxdepth 1 -name '*.md'; echo "$ROOT/docs/README.md" "$RO
 grep -qF '$ROOT/build' "$ROOT/lib/image.sh" \
   && ok "lib/image.sh defaults to repo build/" \
   || not_ok "lib/image.sh default is not repo-relative"
+grep -qF 'OUT=${OUT:-$ROOT/build/arch-distro/out}' "$ROOT/scripts/core/preflight-ipad-boot.sh" \
+  && ok "boot preflight defaults to repo build/" \
+  || not_ok "boot preflight default is not repo-relative"
+sum=$(IMAGE="$ROOT/build/arch-distro/out/ipad-work-arch-disk-v3.img" bash -c '
+  ROOT=$1
+  . "$ROOT/lib/image.sh"
+  image_expected_sha256 "$ROOT/build/arch-distro/out/ipad-work-arch-disk-v3.img"
+' _ "$ROOT" 2>/dev/null || true)
+[ "$sum" = "1b50ea84845440ce7b90bedff8e2b78e6b2d606b80b5e7f35dfa5b1beac41f06" ] &&
+  ok "image_expected_sha256 matches sums entries from the old build path" ||
+  not_ok "image_expected_sha256 did not match SHA256SUMS-v3" "$sum"
 
 # 5. Binaries and secrets stay out of git.
 tracked=$(git -C "$ROOT" ls-files -- '*.ipsw' '*.img' '*.ext4' 2>/dev/null)

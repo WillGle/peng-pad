@@ -14,7 +14,7 @@
 set -u
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-OUT=${OUT:-/mnt/vault/dev/hardware-lab/build/arch-distro/out}
+OUT=${OUT:-$ROOT/build/arch-distro/out}
 REL=${REL:-$OUT/releases/dev-20261205-ipad-work-arch3-offline}
 MANIFEST="$REL/manifest.json"
 MODE=${MODE:-reference}
