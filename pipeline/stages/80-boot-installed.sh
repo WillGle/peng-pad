@@ -123,7 +123,9 @@ notify_info "$SCOPE" "launcher pid=$pid output=$outfile orchard-log=$launchlog"
 #    pipe open after stage 80 exits.
 tty_tail_pid=""
 orchard_watch_pid=""
+PATCH_HELPER_PID_FILE="$PIPELINE_LOG_DIR/80-replug-helper.pid"
 cleanup_watchers() {
+  patch_stop_helper
   [ -n "$tty_tail_pid" ] && pipeline_kill_tree "$tty_tail_pid" 2>/dev/null || true
   [ -n "$orchard_watch_pid" ] && pipeline_kill_tree "$orchard_watch_pid" 2>/dev/null || true
   pipeline_kill_children

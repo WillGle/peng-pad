@@ -108,7 +108,9 @@ notify_info "$SCOPE" "this terminal shows only pipeline ACTION/INFO and PATCH gu
 # Watch the run log and surface the same ACTION guidance as stages 20/80.
 watch_before=$(ls -1t "$ROOT"/logs/install-pty-*.log 2>/dev/null | head -1)
 installer_watch_pid=""
+PATCH_HELPER_PID_FILE="$PIPELINE_LOG_DIR/70-replug-helper.pid"
 cleanup_installer_watch() {
+  patch_stop_helper
   [ -n "$installer_watch_pid" ] && pipeline_kill_tree "$installer_watch_pid" 2>/dev/null || true
   pipeline_kill_children
 }

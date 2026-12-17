@@ -131,7 +131,7 @@ notify_info "$SCOPE" "engine pid=$pid output=$outfile"
 # source of truth.
 tty_tail_pid=""
 if [ -r /dev/tty ] && [ -w /dev/tty ]; then
-  tail -n +1 -F "$outfile" >/dev/tty 2>&1 &
+  tail -n +1 -F -s 0.05 "$outfile" >/dev/tty 2>&1 &
   tty_tail_pid=$!
   trap 'kill "$tty_tail_pid" 2>/dev/null || true' EXIT INT TERM
 fi
@@ -146,17 +146,20 @@ while :; do
   if [ -s "$profile_request" ]; then
     request_dir=$(head -n 1 "$profile_request")
     [ -n "$request_dir" ] || request_dir=$dir
+    # Ask for the operator's readiness BEFORE changing the USB profile.
+    # Waiting after the profile leaves the DFU device unprofiled/idle and was
+    # a source of missed exploit windows.
+    if [ -t 0 ] && [ "${PIPELINE_ASSUME_YES:-0}" != "1" ]; then
+      notify_action "$SCOPE" "hand on the cable; be ready at PATCH (~10 s after launch)"
+      notify_action "$SCOPE" "at PATCH follow the device-state ACTION; do not unplug while the device is present"
+      printf 'Press Enter when ready: '
+      read -r _ || true
+    fi
     notify_step "$SCOPE" "applying $PROFILE profile while the engine waits"
     if ! host_apply_profile "$PROFILE" "$request_dir"; then
       notify_fail "$SCOPE" "USB profile failed; stopping the waiting engine"
       engine_stop
       exit 1
-    fi
-    if [ -t 0 ] && [ "${PIPELINE_ASSUME_YES:-0}" != "1" ]; then
-      notify_action "$SCOPE" "profile applied; be ready at PATCH (~10 s after launch)"
-      notify_action "$SCOPE" "at PATCH follow the device-state ACTION; do not unplug while the device is present"
-      printf 'Press Enter when ready: '
-      read -r _ || true
     fi
     printf 'ok\n' >"$profile_ack"
     notify_ok "$SCOPE" "profile applied; engine is launching Orchard now"

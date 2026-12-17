@@ -91,11 +91,21 @@ if [ "$MODE" = disk ]; then
   IMAGE=$(realpath -- "$IMAGE")
 fi
 
+kill_tree() {
+  local pid=$1 child
+  [ -n "$pid" ] || return 0
+  for child in $(pgrep -P "$pid" 2>/dev/null); do
+    kill_tree "$child"
+  done
+  kill "$pid" 2>/dev/null || true
+}
+
 cleanup() {
-  [ -n "${TAIL_PID:-}" ] && kill "$TAIL_PID" 2>/dev/null || true
-  pkill -f "tail -n +1 -F $ORCHARD_LOG" 2>/dev/null || true
-  [ -n "${WATCH_PID:-}" ] && kill "$WATCH_PID" 2>/dev/null || true
-  [ -n "${KERNEL_PID:-}" ] && kill "$KERNEL_PID" 2>/dev/null || true
+  patch_stop_helper
+  [ -n "${TAIL_PID:-}" ] && kill_tree "$TAIL_PID"
+  pkill -f "tail .* -F .*$ORCHARD_LOG" 2>/dev/null || true
+  [ -n "${WATCH_PID:-}" ] && kill_tree "$WATCH_PID"
+  [ -n "${KERNEL_PID:-}" ] && kill_tree "$KERNEL_PID"
   if [ -n "${MFI_WATCH_MARK:-}" ]; then
     "${SUDO[@]}" pkill -f "$MFI_WATCH_MARK" 2>/dev/null || true
     MFI_WATCH_MARK=""
@@ -301,7 +311,7 @@ apply_profile() {
     log "baseline: autoprobe is $(cat "$AUTOPROBE" 2>/dev/null || echo '?') (must be 1)"
     "${SUDO[@]}" rmmod apple_mfi_fastcharge 2>/dev/null || true
     "${SUDO[@]}" udevadm control --reload 2>/dev/null || true
-    "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
+    "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
     sleep 1
     log "baseline: one rmmod + udev reload/trigger + sleep 1; no watcher/watchdog/tail"
   else
@@ -311,7 +321,7 @@ apply_profile() {
     set_autoprobe 0 || die "could not set $AUTOPROBE=0"
     "${SUDO[@]}" rmmod apple_mfi_fastcharge 2>/dev/null || true
     "${SUDO[@]}" udevadm control --reload 2>/dev/null || true
-    "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
+    "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
     sleep 1
     if mfi_bound "$DFU_DIR"; then
       printf '%s\n' "$(basename "$DFU_DIR")" |
@@ -440,7 +450,7 @@ fi
 
 stage_watcher() {
   patch_watch_reset
-  tail -n +1 -F "$ORCHARD_LOG" 2>/dev/null | while IFS= read -r line; do
+  tail -n +1 -F -s 0.05 "$ORCHARD_LOG" 2>/dev/null | while IFS= read -r line; do
     patch_watch_line replug "$line"
   done
 }
@@ -487,6 +497,10 @@ if [ "$PROFILE" = minimal ]; then
 fi
 # The old proven flow always tailed the Orchard run log so PATCH/replug was
 # visible. Keep only that lightweight watcher for baseline.
+# The engine runs with the frozen route; make the helper pid path unique to
+# this run and drop any stale helper file before starting the watcher.
+PATCH_HELPER_PID_FILE="$PIPELINE_LOG_DIR/replug-helper.pid"
+rm -f "$PATCH_HELPER_PID_FILE"
 (stage_watcher) &
 TAIL_PID=$!
 log "PATCH watcher active; tailing $ORCHARD_LOG"

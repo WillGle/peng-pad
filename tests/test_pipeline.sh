@@ -605,6 +605,51 @@ else
   ok "patch watcher stays quiet after a failed attempt"
 fi
 
+run_cmd bash -c '
+  . "$1/lib/notify.sh"
+  . "$1/lib/patch.sh"
+  usb_has_product() { return 1; }
+  PATCH_HELPER_PID_FILE=$2
+  start=$(date +%s%3N)
+  patch_watch_reset
+  patch_watch_line test "Stage: PATCH"
+  patch_watch_line test "Unplug and replug the device now"
+  end=$(date +%s%3N)
+  elapsed=$((end - start))
+  [ "$elapsed" -lt 1000 ] || { echo "slow=$elapsed"; exit 1; }
+  [ -s "$PATCH_HELPER_PID_FILE" ] || { echo "no-pid-file"; exit 1; }
+  pid=$(cat "$PATCH_HELPER_PID_FILE")
+  patch_stop_helper
+  sleep 0.1
+  if kill -0 "$pid" 2>/dev/null; then echo "helper-alive pid=$pid"; exit 1; fi
+  echo "elapsed=$elapsed"
+' _ "$ROOT" "$TEST_TMP/replug-helper-test.pid"
+assert_rc "PATCH countdown runs in the background and is cleaned up" 0
+assert_contains "PATCH watcher returns without blocking on the countdown" "elapsed=" "$LAST_OUT"
+run_cmd bash -c '
+  . "$1/lib/patch.sh"
+  ms=$(_patch_now_ms)
+  _patch_sleep_until_ms $((ms + 120))
+  end=$(_patch_now_ms)
+  elapsed=$((end - ms))
+  [ "$elapsed" -ge 120 ] || { echo "early=$elapsed"; exit 1; }
+  [ "$elapsed" -lt 700 ] || { echo "late=$elapsed"; exit 1; }
+  echo "slept=$elapsed"
+' _ "$ROOT"
+assert_rc "PATCH deadline sleep is accurate and bounded" 0
+assert_contains "PATCH deadline sleep reports elapsed time" "slept=" "$LAST_OUT"
+prompt_line=$(grep -n 'Press Enter when ready' "$ROOT/pipeline/stages/20-boot.sh" | head -1 | cut -d: -f1)
+apply_line=$(grep -n 'host_apply_profile "$PROFILE" "$request_dir"' "$ROOT/pipeline/stages/20-boot.sh" | head -1 | cut -d: -f1)
+[ -n "$prompt_line" ] && [ -n "$apply_line" ] && [ "$prompt_line" -lt "$apply_line" ] &&
+  ok "stage 20 asks for operator readiness before applying the USB profile" ||
+  not_ok "stage 20 prompts after applying the USB profile" "prompt=$prompt_line apply=$apply_line"
+grep -qF '"${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true' "$ROOT/pipeline/lib.sh" &&
+  ok "host profile uses the system-wide USB trigger from the successful run" ||
+  not_ok "host profile trigger no longer matches the successful run"
+grep -qF '"${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true' "$ROOT/pipeline/engine/boot-engine.sh" &&
+  ok "engine profile uses the system-wide USB trigger from the successful run" ||
+  not_ok "engine profile trigger no longer matches the successful run"
+
 # The logging convention must keep operator actions separate from context.
 grep -q 'notify_action()' "$ROOT/lib/notify.sh" &&
   grep -q 'notify_action pipeline "$question' "$ROOT/pipeline/lib.sh" &&

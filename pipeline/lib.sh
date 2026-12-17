@@ -535,9 +535,10 @@ host_udev_reload() {
   need_root || return 1
   "${SUDO[@]}" udevadm control --reload 2>/dev/null ||
     "${SUDO[@]}" udevadm control --reload-rules 2>/dev/null || true
-  # Target only Apple devices: a system-wide USB trigger re-enumerates the
-  # mouse, keyboard and camera too, which is needless churn on the port.
-  "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
+  # Restore the exact trigger used by the 20:21 successful run: a full USB
+  # subsystem trigger. Do not narrow this to one vendor/product; the 20:21
+  # setup and the 0.3.15 binary were frozen with this trigger.
+  "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
 }
 # host_apply_profile <baseline|minimal> <dfu-sysfs-dir>
 #   Apply the proven USB profile while the caller still has an interactive
@@ -691,13 +692,13 @@ wait_single_product() {
         [ "$rc" = "0" ] || grace=1
       fi
       notify_warn "$scope" "process $pid exited; waiting ${grace}s for 05ac:$want"
-      for ((i = 0; i < grace; i++)); do
+      for ((i = 0; i < grace * 5; i++)); do
         count=$(usb_product_dirs "$want" | grep -c . || true)
         if [ "$count" -eq 1 ]; then
           notify_ok "$scope" "05ac:$want present"
           return 0
         fi
-        sleep 1
+        sleep 0.2
       done
       notify_fail "$scope" "process $pid exited before 05ac:$want appeared"
       if [ -n "$log" ] && [ -f "$log" ]; then
@@ -715,7 +716,7 @@ wait_single_product() {
       notify_info "$scope" "still waiting for 05ac:$want (${elapsed}s/${limit}s)"
       next_note=$((next_note + 15))
     fi
-    sleep 1
+    sleep 0.2
   done
 }
 
