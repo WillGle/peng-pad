@@ -36,6 +36,8 @@ ORCHARD_STABLE=$ROOT/scripts/core/orchard-stable.sh
 . "$ROOT/lib/notify.sh"
 # shellcheck source=../lib/usb.sh
 . "$ROOT/lib/usb.sh"
+# shellcheck source=../lib/cpu.sh
+. "$ROOT/lib/cpu.sh"
 # shellcheck source=../lib/patch.sh
 . "$ROOT/lib/patch.sh"
 # shellcheck source=../lib/net.sh
@@ -692,13 +694,13 @@ wait_single_product() {
         [ "$rc" = "0" ] || grace=1
       fi
       notify_warn "$scope" "process $pid exited; waiting ${grace}s for 05ac:$want"
-      for ((i = 0; i < grace * 5; i++)); do
+      for ((i = 0; i < grace; i++)); do
         count=$(usb_product_dirs "$want" | grep -c . || true)
         if [ "$count" -eq 1 ]; then
           notify_ok "$scope" "05ac:$want present"
           return 0
         fi
-        sleep 0.2
+        sleep 1
       done
       notify_fail "$scope" "process $pid exited before 05ac:$want appeared"
       if [ -n "$log" ] && [ -f "$log" ]; then
@@ -716,7 +718,7 @@ wait_single_product() {
       notify_info "$scope" "still waiting for 05ac:$want (${elapsed}s/${limit}s)"
       next_note=$((next_note + 15))
     fi
-    sleep 0.2
+    sleep 1
   done
 }
 

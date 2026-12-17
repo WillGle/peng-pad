@@ -130,6 +130,6 @@ usb_wait_product() {
       notify_info "$scope" "still waiting for $label (${elapsed}s/${limit}s)"
       next_note=$((next_note + 10))
     fi
-    sleep 0.2
+    sleep 1
   done
 }

@@ -529,10 +529,23 @@ assert_rc "wait_single_product fails fast on normal iOS" 1
 assert_contains "wait_single_product explains normal iOS" "booted normal iOS" "$LAST_OUT"
 
 # PATCH guidance must be driven by USB state and must go quiet after pwned/iBSS.
-# Default auto mode keeps hands off and lets Orchard reset the port itself.
+# Default is the manual 0/1/6/7 countdown; auto (Orchard port reset) is opt-in.
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
+  unset PATCH_TIMING
+  patch_timing_is_auto && { echo "default-auto"; exit 1; }
+  [ "$(patch_timing_value)" = "0 1 6 7" ] || { echo "value=$(patch_timing_value)"; exit 1; }
+  PATCH_TIMING=auto
+  patch_timing_is_auto || { echo "auto-not-auto"; exit 1; }
+  echo selection-ok
+' _ "$ROOT"
+assert_rc "PATCH timing defaults to manual 0 1 6 7; auto is explicit" 0
+assert_contains "PATCH timing selector reports ok" "selection-ok" "$LAST_OUT"
+run_cmd bash -c '
+  . "$1/lib/notify.sh"
+  . "$1/lib/patch.sh"
+  PATCH_TIMING=auto
   usb_has_product() { return 1; }
   PATCH_HELPER_PID_FILE=$2
   patch_watch_reset
@@ -541,29 +554,51 @@ run_cmd bash -c '
   patch_watch_line test "USB now: no Apple device"
   [ ! -e "$PATCH_HELPER_PID_FILE" ] || { echo "helper-started"; exit 1; }
 ' _ "$ROOT" "$TEST_TMP/auto-replug.pid"
-assert_rc "default PATCH timing is hands-off and starts no helper" 0
-assert_contains "default PATCH guidance says keep hands off" "keep hands off" "$LAST_OUT"
-if printf '%s\n' "$LAST_OUT" | grep -qE 'UNPLUG NOW|UNPLUG the cable'; then
-  not_ok "default PATCH guidance never asks to unplug" "$LAST_OUT"
+assert_rc "explicit auto PATCH timing is hands-off and starts no helper" 0
+assert_contains "auto PATCH guidance says keep hands off" "keep hands off" "$LAST_OUT"
+if printf '%s\n' "$LAST_OUT" | grep -qE 'UNPLUG NOW|HOLD Home|UNPLUG the cable'; then
+  not_ok "auto PATCH guidance never asks to unplug" "$LAST_OUT"
 else
-  ok "default PATCH guidance never asks to unplug"
+  ok "auto PATCH guidance never asks to unplug"
 fi
-# Explicit manual countdown remains an opt-in experiment.
+# Default manual mode waits for gaster's replug line; Orchard state lines do
+# not trigger a physical action early.
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
-  PATCH_TIMING="0 1 6 7"
+  unset PATCH_TIMING
   usb_has_product() { return 1; }
-  sleep() { :; }
+  PATCH_HELPER_PID_FILE=$2
   patch_watch_reset
   patch_watch_line test "Stage: PATCH"
   patch_watch_line test "USB now: no Apple device"
+  patch_watch_line test "USB now: no Apple device"
+  [ ! -e "$PATCH_HELPER_PID_FILE" ] || { echo "helper-started-early"; exit 1; }
+' _ "$ROOT" "$TEST_TMP/default-absent.pid"
+assert_rc "manual PATCH waits for the tool replug line before acting" 0
+assert_contains "manual absent state reports waiting for the countdown" "waiting for gaster's replug line" "$LAST_OUT"
+[ "$(printf '%s\n' "$LAST_OUT" | grep -c "waiting for gaster's replug line")" = 1 ] &&
+  ok "manual absent state is reported once" ||
+  not_ok "manual absent state repeats" "$LAST_OUT"
+if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG'; then
+  not_ok "manual absent state does not prompt a replug before the countdown" "$LAST_OUT"
+else
+  ok "manual absent state does not prompt a replug before the countdown"
+fi
+# The detached helper itself asks for the documented Home-hold replug steps.
+run_cmd env PATCH_TIMING="0 1 2 3" PATCH_POST_WAIT=-10 bash -c '
+  . "$1/lib/notify.sh"
+  . "$1/lib/patch.sh"
+  _patch_sleep_until_ms() { :; }
+  usb_has_product() { return 1; }
+  _patch_helper_main test
 ' _ "$ROOT"
-assert_rc "manual PATCH watcher prompts once for an absent device" 0
-assert_contains "manual PATCH watcher names the replug" "UNPLUG the cable and plug it back TWICE" "$LAST_OUT"
-[ "$(printf '%s\n' "$LAST_OUT" | grep -c 'UNPLUG the cable')" = 1 ] &&
-  ok "manual PATCH watcher does not repeat the absent prompt" ||
-  not_ok "manual PATCH watcher does not repeat the absent prompt" "$LAST_OUT"
+assert_rc "manual countdown helper emits its four steps" 0
+assert_contains "manual countdown first step unplugs and holds Home" "UNPLUG NOW; press and HOLD Home" "$LAST_OUT"
+assert_contains "manual countdown plug step holds Home while plugging back" "PLUG BACK NOW while holding Home; keep holding Home ~5s" "$LAST_OUT"
+[ "$(printf '%s\n' "$LAST_OUT" | grep -c 'keep holding Home ~5s')" = 2 ] &&
+  ok "manual countdown asks to hold Home ~5s on both plugs" ||
+  not_ok "manual countdown Home-hold appears twice" "$LAST_OUT"
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
@@ -601,7 +636,6 @@ fi
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
-  PATCH_TIMING="0 1 6 7"
   usb_has_product() { return 0; }
   sleep() { :; }
   patch_watch_reset
@@ -650,7 +684,7 @@ fi
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
-  PATCH_TIMING="0 1 6 7"
+  unset PATCH_TIMING
   usb_has_product() { return 1; }
   PATCH_HELPER_PID_FILE=$2
   start=$(date +%s%3N)
@@ -667,8 +701,97 @@ run_cmd bash -c '
   if kill -0 "$pid" 2>/dev/null; then echo "helper-alive pid=$pid"; exit 1; fi
   echo "elapsed=$elapsed"
 ' _ "$ROOT" "$TEST_TMP/replug-helper-test.pid"
-assert_rc "manual PATCH countdown runs in the background and is cleaned up" 0
+assert_rc "default manual PATCH countdown runs in the background and is cleaned up" 0
 assert_contains "manual PATCH watcher returns without blocking on the countdown" "elapsed=" "$LAST_OUT"
+# The Orchard wrapper disables Orchard's own 10 s port-reset watcher while
+# manual timing is active, leaves it alone for auto, and honors an explicit
+# callback setting.
+orchard_stub="$TEST_TMP/orchard-stable-stub"
+mkdir -p "$orchard_stub"
+cat >"$orchard_stub/orig" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat >"$orchard_stub/patched" <<'EOF'
+#!/usr/bin/env bash
+printf 'port_reset=%s timing=%s\n' "${ORCHARD_PORT_RESET_SECONDS-unset}" "${PATCH_TIMING-unset}"
+EOF
+chmod +x "$orchard_stub/orig" "$orchard_stub/patched"
+touch -d '2 minutes ago' "$orchard_stub/orig"
+touch "$orchard_stub/patched"
+run_cmd env -u PATCH_TIMING -u ORCHARD_PORT_RESET_SECONDS \
+  ORCHARD_ORIG="$orchard_stub/orig" ORCHARD_PATCHED="$orchard_stub/patched" \
+  "$ROOT/scripts/core/orchard-stable.sh" launch --ibss
+assert_rc "orchard-stable runs with the manual default" 0
+assert_contains "orchard-stable disables Orchard port reset in manual mode" "port_reset=0" "$LAST_OUT"
+run_cmd env -u ORCHARD_PORT_RESET_SECONDS PATCH_TIMING=auto \
+  ORCHARD_ORIG="$orchard_stub/orig" ORCHARD_PATCHED="$orchard_stub/patched" \
+  "$ROOT/scripts/core/orchard-stable.sh" launch --ibss
+assert_rc "orchard-stable runs with auto timing" 0
+assert_contains "orchard-stable leaves Orchard port reset unset in auto mode" "port_reset=unset" "$LAST_OUT"
+run_cmd env -u PATCH_TIMING ORCHARD_PORT_RESET_SECONDS=3 \
+  ORCHARD_ORIG="$orchard_stub/orig" ORCHARD_PATCHED="$orchard_stub/patched" \
+  "$ROOT/scripts/core/orchard-stable.sh" launch --ibss
+assert_contains "orchard-stable honors an explicit ORCHARD_PORT_RESET_SECONDS" "port_reset=3" "$LAST_OUT"
+# Housekeeping CPU affinity: pinned watcher/helper processes stay off gaster's
+# --busy-cpu core.
+cpu_bin="$TEST_TMP/cpu-stub-bin"
+mkdir -p "$cpu_bin"
+cat >"$cpu_bin/getconf" <<'EOF'
+#!/usr/bin/env bash
+printf '16\n'
+EOF
+cat >"$cpu_bin/taskset" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$TASKSET_LOG"
+if [ "$1" = "-c" ]; then
+  shift 2
+  exec "$@"
+fi
+exit 0
+EOF
+chmod +x "$cpu_bin/getconf" "$cpu_bin/taskset"
+taskset_log="$TEST_TMP/taskset.log"
+: >"$taskset_log"
+run_cmd env PATH="$cpu_bin:$PATH" TASKSET_LOG="$taskset_log" bash -c '
+  . "$1/lib/cpu.sh"
+  cpu_pin_self
+  cpu_housekeeping sh -c "echo housekeeping-ran"
+' _ "$ROOT"
+assert_rc "housekeeping CPU helpers run" 0
+assert_contains "cpu_housekeeping runs the requested command" "housekeeping-ran" "$LAST_OUT"
+grep -q '^-pc 0 ' "$taskset_log" && grep -q '^-c 0 ' "$taskset_log" &&
+  ok "cpu helpers pin to housekeeping core 0" ||
+  not_ok "cpu helpers did not pin to core 0" "$(cat "$taskset_log" 2>/dev/null)"
+if grep -Rqs -- 'tail .* -s 0\.05' "$ROOT/pipeline" "$ROOT/lib" "$ROOT/scripts/core"; then
+  not_ok "no 20 Hz tail polling remains"
+else
+  ok "no 20 Hz tail polling remains"
+fi
+if awk '/^usb_wait_product\(\)/,/^}/' "$ROOT/lib/usb.sh" | grep -q 'sleep 0\.'; then
+  not_ok "usb_wait_product polls at the proven 1 s rate"
+else
+  ok "usb_wait_product polls at the proven 1 s rate"
+fi
+if awk '/^wait_single_product\(\)/,/^}/' "$ROOT/pipeline/lib.sh" | grep -q 'sleep 0\.'; then
+  not_ok "wait_single_product polls at the proven 1 s rate"
+else
+  ok "wait_single_product polls at the proven 1 s rate"
+fi
+grep -q 'cpu_pin_self' "$ROOT/lib/patch.sh" &&
+  grep -q 'cpu_pin_self' "$ROOT/pipeline/engine/boot-engine.sh" &&
+  grep -q 'cpu_pin_self' "$ROOT/pipeline/stages/20-boot.sh" &&
+  grep -q 'cpu_pin_self' "$ROOT/pipeline/stages/70-install.sh" &&
+  grep -q 'cpu_pin_self' "$ROOT/pipeline/stages/80-boot-installed.sh" &&
+  grep -q 'cpu_housekeeping tail' "$ROOT/pipeline/stages/20-boot.sh" &&
+  ok "watchers, polling loops and the countdown helper use the housekeeping CPU" ||
+  not_ok "housekeeping CPU isolation is incomplete"
+grep -q 'HOLD Home' "$ROOT/pipeline/engine/boot-engine.sh" &&
+  grep -q 'HOLD Home' "$ROOT/pipeline/stages/20-boot.sh" &&
+  grep -q 'HOLD Home' "$ROOT/pipeline/stages/70-install.sh" &&
+  grep -q 'HOLD Home' "$ROOT/pipeline/stages/80-boot-installed.sh" &&
+  ok "operator prompts explain the manual Home-hold replug" ||
+  not_ok "operator prompts are missing the manual Home-hold replug"
 grep -q 'hold Home+Power together 10s' "$ROOT/pipeline/stages/60-dfu.sh" &&
   grep -q 'keep holding Home 10s' "$ROOT/pipeline/stages/60-dfu.sh" &&
   grep -q 'keep holding Home ~10 s' "$ROOT/scripts/core/ibss-install-pty.sh" &&

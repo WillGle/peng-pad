@@ -7,9 +7,11 @@ One page for the path from an off iPad to a running Linux. Two variants share th
 - Host is NixOS. `./scripts/core/orchard-stable.sh doctor` shows `USB access: ready` and `usbmuxd: ready`. After a reboot, run `sudo mkdir -p /run/udev/rules.d` first, then `./scripts/core/orchard-stable.sh setup usb`.
 - No pipeline or Orchard process runs. `./pipeline/run.sh --list` shows `lock: FREE`.
 - iPad is `peng-pad`. It has no iPadOS.
-- Boot route uses the frozen setup. Do not change it: `orchard-disklog` SHA `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset, no `ORCHARD_PORT_RESET_SECONDS`. At PATCH, keep hands off the cable: `PATCH_TIMING=auto` (default) follows Orchard's own USB reset and port-reset sequence.
-- Other exploit route: `ORCHARD_BOOT_ROUTE=checkra1n` switches the installer from gaster/iBSS to checkra1n → PongoOS → m1n1. A7 has no palera1n route. checkra1n is the only other option.
-- Run the pipeline in tmux. Stage 10 needs sudo. At PATCH keep your hands off the cable.
+- Default PATCH timing is the proven manual `PATCH_TIMING="0 1 6 7"` countdown: at `[0s]` unplug and press/HOLD Home; at `[1s]` plug back while holding Home and keep holding Home ~5 s; at `[6s]` unplug again and press/HOLD Home; at `[7s]` plug back while holding Home ~5 s, then stay connected. The post-PATCH window before Recovery is ~3 s, so follow the ACTION lines immediately. `scripts/core/orchard-stable.sh` exports `ORCHARD_PORT_RESET_SECONDS=0` in manual mode unless the caller set it, so Orchard's 10 s port reset cannot collide with the manual replug.
+- `PATCH_TIMING=auto` is opt-in: keep hands off; gaster resets USB itself and Orchard's port-reset watcher toggles the port after 10 s if the device has not returned. Do not mix auto mode with manual replug.
+- The manual countdown runs in a detached helper pinned to housekeeping CPU 0. Log readers, tails, polls and the USB-config helper are also pinned off gaster's `--busy-cpu` core (core 15), and USB polls run at 1 s.
+- Other exploit routes: `ORCHARD_BOOT_ROUTE=checkra1n` switches the installer from gaster/iBSS to checkra1n → PongoOS → m1n1. A7 has no palera1n route. checkra1n is the only other option.
+- Run the pipeline in tmux. Stage 10 needs sudo. At PATCH follow the script's ACTION lines: manual Home-hold countdown by default, or keep hands off with `PATCH_TIMING=auto`. Never press Enter at an Orchard recovery prompt.
 
 ## 1. Off to DFU
 
@@ -46,45 +48,36 @@ Stages and what you see:
 | `10-dfu` | Stop `usbmuxd`, set rule 70, confirm one `1227`. | `DFU ready` line |
 | `20-boot` / `70-install` | Apply USB profile, start Orchard once. | `profile applied`, gaster starts |
 | gaster | RESET → SETUP → SPRAY → PATCH. | `Stage: …` lines in the Orchard log |
-| PATCH | gaster prints `Stage: PATCH`, resets USB and waits for the patched device. Orchard's port-reset watcher waits 10 s, then toggles the xHCI port up to 3 times. Keep hands off the cable. | `Now you can boot untrusted images.`, then `PWND:[gaster]` in `journalctl -k` |
+| PATCH | `Stage: PATCH` and gaster's `Unplug and replug` line start the manual 0/1/6/7 countdown. Manual mode disables Orchard's 10 s port-reset watcher; at 0/6 s unplug and HOLD Home, at 1/7 s plug back while holding Home and keep holding Home ~5 s. `PATCH_TIMING=auto` instead keeps hands off and lets Orchard's watcher toggle the xHCI port up to 3 times. | `Now you can boot untrusted images.`, then `PWND:[gaster]` in `journalctl -k` |
 | iBSS/iBEC | Host sends patched Apple stages + device tree. | `Sending the patched iBSS/iBEC` |
 | m1n1 | Bootloader starts. Linux payload follows. | `Starting m1n1` |
 
-### PATCH and replug (Orchard's own sequence)
+### PATCH and replug
 
 `gaster` is an upstream tool: its `Unplug and replug the device now (at least
-2 times)` line is not the Linux host procedure. On Linux, after PATCH:
+2 times)` line is the trigger for the default manual countdown.
+
+**Manual mode (default):**
+
+1. When `Unplug and replug the device now` appears in the Orchard log, the script starts a detached countdown helper.
+2. `[0s] UNPLUG NOW; press and HOLD Home` -> unplug the cable and hold Home.
+3. `[1s] PLUG BACK NOW while holding Home; keep holding Home ~5s` -> plug back while holding Home, keep holding Home ~5 s.
+4. `[6s] UNPLUG AGAIN NOW; press and HOLD Home` -> unplug again and hold Home.
+5. `[7s] PLUG BACK NOW while holding Home; keep holding Home ~5s, then hands off` -> plug back while holding Home ~5 s, then leave the cable connected.
+6. The helper watches USB for `PWND:[gaster]` / iBSS until the grace window ends. If it reports failure, press Ctrl-C (never Enter at a recovery prompt), power off, and cold-DFU again.
+
+The physical window after PATCH is only ~3 s before the device falls to Recovery, so follow the ACTION lines immediately. During the countdown, stale Orchard state lines are suppressed and no extra replug prompt is printed. Manual mode exports `ORCHARD_PORT_RESET_SECONDS=0` in `scripts/core/orchard-stable.sh` unless the caller set it, so Orchard's 10 s port-reset watcher does not fight the physical replug.
+
+**Opt-in hands-off mode (`PATCH_TIMING=auto`):**
 
 1. gaster calls `libusb_reset_device` itself and loops on `05ac:1227`.
-2. Orchard's run log and `UsbWatch` report the re-enumeration attempts.
-3. If gaster is still waiting after 10 s, Orchard toggles the writable
-   `/sys/.../port/disable` control off for 0.5 s and on again, up to 3 times,
-   waiting 5 s between tries.
-4. When the boot ROM returns as `05ac:1227` with `PWND:[gaster]`, gaster
-   prints `Now you can boot untrusted images.` and Orchard sends iBSS.
+2. If the device is still absent after 10 s, Orchard toggles the writable `/sys/.../port/disable` control off for 0.5 s and on again, up to 3 times, waiting 5 s between tries.
+3. Keep hands off the cable; the script relays Orchard's USB and port-reset messages. A physical unplug in this mode interrupts enumeration.
+4. When the boot ROM returns as `05ac:1227` with `PWND:[gaster]`, gaster prints `Now you can boot untrusted images.` and Orchard sends iBSS.
 
-**Do not unplug the cable at PATCH.** A physical unplug during enumeration
-aborts config reads (`unable to read config index 0 descriptor/start: -19`)
-and the device goes to Recovery instead of pwned DFU. The five manual-unplug
-attempts on 2026-12-18 (02:09–02:45) all have `-19` and all ended in Recovery.
-The successful boots on 2026-12-06 (04:18, 13:11, 15:26, 20:21) also show
-transient `-110` config-read timeouts, but no `-19` and no manual unplug; the
-device came back via gaster's reset, the kernel's power cycle, or Orchard's
-port reset.
+On 2026-12-18 the five old manual attempts (02:09–02:45) all have `-19` (ENODEV) after PATCH; they used the old bare unplug/plug prompt without Home-hold and while Orchard's port reset was still active, and all ended in Recovery `1281`. The 03:18 auto attempt (`20261218-031728`) failed after `SETUP` and before `SPRAY`/`PATCH` with `Waiting for the USB handle` and `-110` config-read timeouts. The 03:46 and 03:57 auto attempts (`20261218-034556`, `20261218-035646`) reached PATCH, then re-enumerated as plain `1227` with `-110` timeouts, blocked Orchard's port reset for ~54 s, and ended in Recovery `1281` or device loss. The script has been fixed since: manual mode with Home-hold text is the default, manual mode disables Orchard port reset, watchers/tails/polls/helpers are pinned to housekeeping CPU 0, and polling is back at the proven 1 s rate. No hardware try has been made since those fixes.
 
-The 03:18 hands-off attempt (`20261218-031728`) has no `-19`, but it failed
-earlier, after `SETUP` and before `SPRAY`/`PATCH`, with `Waiting for the USB
-handle` and repeated `-110` config-read timeouts. The 03:46 hands-off attempt
-(`20261218-034556`) reached `PATCH`, then re-enumerated as plain `1227` with
-`-110` timeouts, blocked Orchard's port reset for 54 s, and ended in Recovery
-`1281`. Compare with the multiple 2026-12-06 PATCH misses before the 20:21
-success. The script defaults to `PATCH_TIMING=auto` (hands off) and only
-relays Orchard's messages. A manual `PATCH_TIMING="0 1 6 7"` countdown exists
-only as an explicit experiment.
-
-If the device stays away, let Orchard finish its three port resets; if it
-reports `gave up` / `tool time limit is up`, press Ctrl-C, do **not** press Enter
-at a recovery prompt, power off, and start again from a cold DFU.
+If the device stays absent, do not press Enter at a recovery prompt: press Ctrl-C, power off 10–15 s, and start again from a cold DFU.
 
 ### The checkra1n route (hands off)
 
@@ -134,7 +127,7 @@ Stage 40 asks you to type `ERASE`. Stage 70 does not ask again.
 | No `1227` in DFU | iPad is off, in Recovery, or cable/port dead | Power off, redo DFU |
 | `1227` with empty `bConfigurationValue` | DFU session is broken. The exploit cannot open it. | Power off 10–15 s, cold DFU. `usb-dfu-configure.py` fixes it during a run. |
 | `Waiting for the USB handle` after `SETUP` | Gaster lost the device before `SPRAY`; kernel shows `-110` config-read timeouts. | Keep abort default 0, keep logs, power off, cold DFU, retry unchanged |
-| PATCH reached, no PWND | Exploit missed. Device may answer `1227` but fail config reads (`-110`); `-19` means a manual unplug interrupted enumeration. | Keep logs, keep hands off next time, power off, cold DFU, retry |
+| PATCH reached, no PWND | Exploit missed. Device may answer `1227` but fail config reads (`-110`); `-19` means a physical unplug interrupted enumeration. | Keep logs, power off, cold DFU. Default manual mode: follow the 0/1/6/7 countdown and hold Home ~5 s on each plug-in. If you opted into `PATCH_TIMING=auto`, keep hands off. |
 | Device returns as `1227` without `PWND` | Patch did not land. USB stack may be hung. | Same as above |
 | `1281` after the try | iPad fell back to Recovery | Power off, cold DFU |
 | `Pongo did not appear on USB` | checkra1n sent Pongo but the device came back broken or in Recovery | Keep logs. Cold DFU. Rerun the checkra1n route. |

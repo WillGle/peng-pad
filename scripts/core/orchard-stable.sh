@@ -15,11 +15,15 @@ fi
 RAM_KNOWN="$HOME/.cache/orchard/private/ram-ssh/network_known_hosts"
 LIB=/nix/store/qfqamgswkdrm9klxw335dwcazlc5r2v9-libusb-1.0.29/lib
 export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-# Official recovery when the device does not come back after the exploit:
-# orchard switches the USB port off and on again, 10 s after the drop
-# (docs/tools install.md, "When the device doesn't come back"). Keep the
-# upstream default; 0 disables the reset and is only for port protection.
-# export ORCHARD_PORT_RESET_SECONDS=0 to disable it explicitly.
+# Manual 0/1/6/7 replug and Orchard's 10 s port-reset watcher both touch the
+# same USB port; when they collide the device lands in Recovery instead of
+# pwned DFU. Manual timing is the default, so disable Orchard's port reset
+# unless the caller opts into PATCH_TIMING=auto or sets
+# ORCHARD_PORT_RESET_SECONDS explicitly.
+if [ "${PATCH_TIMING:-0 1 6 7}" != auto ] &&
+   [ -z "${ORCHARD_PORT_RESET_SECONDS+x}" ]; then
+  export ORCHARD_PORT_RESET_SECONDS=0
+fi
 
 # doctor/setup list host tools, including Podman, which only building uses.
 # This host builds nothing through Podman, so those two commands run a

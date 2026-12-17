@@ -11,11 +11,12 @@ Two systems are tested on real hardware:
 
 The boot chain comes first. Distro work starts only when DFU → exploit → iBSS → m1n1 → Linux → SSH works every time.
 
-## Current state (2026-12-07)
+## Current state (2026-12-18)
 
 - A host-backed `mode=disk` boot worked on 2026-12-06 20:21. It reached PWND, sent iBSS/iBEC/m1n1, showed `05ac:1014`, answered SSH, had root on `/dev/nbd0p2`, and set `BOOT_OK=1`. Run `20261206-152540` is the evidence.
-- The setup that worked is frozen for the boot route: `orchard-disklog` SHA-256 `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset, no `ORCHARD_PORT_RESET_SECONDS` override, and `PATCH_TIMING=auto` (hands off; Orchard resets USB and the port itself). Do not unplug the cable at PATCH: manual unplugs produce `descriptor/start: -19` and break enumeration.
-- Later attempts on 2026-12-07 failed before PWND. The checkra1n route was also tried and closed: checkm8 works, the Pongo handover does not. On 2026-12-18 the five manual-unplug attempts reached PATCH and ended in Recovery; the 03:18 hands-off attempt failed after `SETUP` and before `SPRAY`/`PATCH` with `-110` config-read timeouts; the 03:46 hands-off attempt (`20261218-034556`) reached PATCH, re-enumerated as plain `1227`, and ended in Recovery `1281`. These match the ordinary missed-PATCH pattern. Power off, cold DFU, retry unchanged.
+- The setup that worked is frozen for the boot route: `orchard-disklog` SHA-256 `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset, `PROFILE=baseline`, full USB udev trigger, and default manual `PATCH_TIMING="0 1 6 7"`. The countdown ACTIONs say to unplug at 0/6 s and plug back at 1/7 s while holding Home and keeping Home held ~5 s. In manual mode `scripts/core/orchard-stable.sh` exports `ORCHARD_PORT_RESET_SECONDS=0` unless the caller set it, so Orchard's 10 s port-reset watcher cannot collide with the physical replug. `PATCH_TIMING=auto` is opt-in: hands off the cable, let Orchard reset USB and the port itself.
+- Later attempts missed PWND. The 2026-12-18 02:09–02:45 manual tries used the old script text (no Home-hold instruction) while Orchard port reset was still active, and ended in Recovery with `-19`. The 03:18 auto try failed after `SETUP` before `SPRAY` with `-110`; the 03:46 and 03:57 auto tries reached PATCH, re-enumerated as plain `1227` with `-110` timeouts, and ended in Recovery `1281` or device loss. These match the ordinary missed-PATCH pattern before the 20:21 success.
+- Script fixes now in place before the next hardware try: default back to manual countdown with Home-hold text, Orchard port reset disabled in manual mode, housekeeping watcher/tail/poll/helper processes pinned to core 0 (gaster keeps core 15), and polling restored to the proven 1 s rate. No hardware boot has been attempted since these fixes.
 - The checkpoint still points at the old image path from before the repo rename. New runs resolve the image from `build/` inside this repo. If a run complains about a missing image, start a new run with `--new-run --mode disk`.
 
 ## Run it

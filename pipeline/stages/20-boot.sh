@@ -99,6 +99,11 @@ WAIT_SECONDS="${ENGINE_DFU_WAIT:-60}" \
     _ "$pidfile" "$ENGINE_WRAPPER" >"$outfile" 2>&1 &
 launcher=$!
 
+# The engine inherited the full CPU affinity mask when forked above. Pin only
+# this stage's own profile/wait polling to the housekeeping core so it cannot
+# preempt gaster on its --busy-cpu core.
+cpu_pin_self
+
 for _ in $(seq 1 50); do
   [ -s "$pidfile" ] && break
   sleep 0.1
@@ -131,7 +136,7 @@ notify_info "$SCOPE" "engine pid=$pid output=$outfile"
 # source of truth.
 tty_tail_pid=""
 if [ -r /dev/tty ] && [ -w /dev/tty ]; then
-  tail -n +1 -F -s 0.05 "$outfile" >/dev/tty 2>&1 &
+  cpu_housekeeping tail -n +1 -F "$outfile" >/dev/tty 2>&1 &
   tty_tail_pid=$!
   trap 'kill "$tty_tail_pid" 2>/dev/null || true' EXIT INT TERM
 fi
@@ -151,7 +156,11 @@ while :; do
     # a source of missed exploit windows.
     if [ -t 0 ] && [ "${PIPELINE_ASSUME_YES:-0}" != "1" ]; then
       notify_action "$SCOPE" "hand on the cable; be ready at PATCH (~10 s after launch)"
-      notify_action "$SCOPE" "at PATCH keep hands off: Orchard resets USB and the port itself; do not unplug"
+      if patch_timing_is_auto; then
+        notify_action "$SCOPE" "at PATCH keep hands off: Orchard resets USB and the port itself; do not unplug"
+      else
+        notify_action "$SCOPE" "at PATCH follow the countdown: UNPLUG, plug back holding Home ~5s, then repeat; never press Enter at a recovery prompt"
+      fi
       printf 'Press Enter when ready: '
       read -r _ || true
     fi
@@ -180,7 +189,11 @@ while :; do
 done
 
 notify_info "$SCOPE" "waiting for the configured 05ac:1014 gadget (up to ${BOOT_WAIT_SECONDS:-900}s)"
-notify_action "$SCOPE" "keep hands off the cable: at PATCH Orchard resets USB and the port itself"
+if patch_timing_is_auto; then
+  notify_action "$SCOPE" "keep hands off the cable: at PATCH Orchard resets USB and the port itself"
+else
+  notify_action "$SCOPE" "keep the cable ready: at PATCH follow the replug countdown; HOLD Home while plugging back ~5s; never press Enter at a recovery prompt"
+fi
 
 if ! wait_single_product 1014 "${BOOT_WAIT_SECONDS:-900}" "$SCOPE" "$pid" "$outfile" "$statusfile"; then
   if engine_is_ours; then

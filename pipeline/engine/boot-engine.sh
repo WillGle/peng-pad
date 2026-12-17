@@ -25,6 +25,8 @@ cd "$ROOT" || exit 1
 . "$ROOT/lib/notify.sh"
 # shellcheck source=../../lib/usb.sh
 . "$ROOT/lib/usb.sh"
+# shellcheck source=../../lib/cpu.sh
+. "$ROOT/lib/cpu.sh"
 # shellcheck source=../../lib/patch.sh
 . "$ROOT/lib/patch.sh"
 # shellcheck source=../../lib/image.sh
@@ -246,7 +248,7 @@ start_mfi_watch() {
   fi
   need_root
   MFI_WATCH_MARK="pipeline-mfi-watch-$$"
-  "${SUDO[@]}" sh -c '
+  cpu_housekeeping "${SUDO[@]}" sh -c '
     dev=$1; n=$2; mark=$3
     : "$mark"
     i=0
@@ -270,6 +272,7 @@ start_watchdog() {
   : >"$WATCH_LOG"
   : >"$KERNEL_LOG"
   (
+    cpu_pin_self
     while :; do
       local ts line found d mfi
       ts=$(date +%H:%M:%S.%3N)
@@ -294,7 +297,7 @@ start_watchdog() {
   ) &
   WATCH_PID=$!
   if command -v journalctl >/dev/null 2>&1; then
-    journalctl -k -f -n 0 --no-pager >"$KERNEL_LOG" 2>&1 &
+    cpu_housekeeping journalctl -k -f -n 0 --no-pager >"$KERNEL_LOG" 2>&1 &
     KERNEL_PID=$!
   fi
 }
@@ -447,15 +450,26 @@ else
   LAUNCH=("$ROOT/scripts/core/orchard-stable.sh" launch --ibss \
     --busy-cpu --wait 0 --log "$ORCHARD_LOG")
 fi
+if patch_timing_is_auto; then
+  log "PATCH timing: auto (hands off; Orchard port resets stay enabled)"
+else
+  log "PATCH timing: manual '$(patch_timing_value)'; Orchard port reset disabled unless ORCHARD_PORT_RESET_SECONDS is set"
+fi
 
 stage_watcher() {
+  # Pin the watcher, tail and patch helper to the housekeeping core so they
+  # never preempt gaster on its dedicated --busy-cpu core.
+  cpu_pin_self
   patch_watch_reset
-  tail -n +1 -F -s 0.05 "$ORCHARD_LOG" 2>/dev/null | while IFS= read -r line; do
+  tail -n +1 -F "$ORCHARD_LOG" 2>/dev/null | while IFS= read -r line; do
     patch_watch_line replug "$line"
   done
 }
 
 stdout_filter() {
+  # Right side of the launcher pipe runs in its own subshell; pin only this
+  # filter, never the engine or the Orchard launcher.
+  cpu_pin_self
   local flap=0
   while IFS= read -r line; do
     case "$line" in
@@ -505,8 +519,10 @@ rm -f "$PATCH_HELPER_PID_FILE"
 TAIL_PID=$!
 log "PATCH watcher active; tailing $ORCHARD_LOG"
 
-if [ "$PROFILE" = baseline ]; then
+if patch_timing_is_auto; then
   notify_action replug "at PATCH: keep hands off the cable; Orchard resets USB and the port itself; follow the device-state ACTION"
+else
+  notify_action replug "at PATCH: follow the manual countdown ACTION; HOLD Home while plugging back and keep holding Home ~5s; never press Enter at a recovery prompt"
 fi
 log "starting Orchard at $(date -Is)"
 "${LAUNCH[@]}" 2>&1 | stdout_filter

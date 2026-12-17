@@ -12,6 +12,8 @@
 set -uo pipefail
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+# shellcheck source=../../lib/cpu.sh
+. "$ROOT/lib/cpu.sh"
 LOG="$ROOT/logs/ibss-install-pty.log"
 PTYLOG=${PTYLOG:-/tmp/opencode/install-pty.log}
 INDEX=${ORCHARD_INDEX:-https://github.com/OrchardLinux/omarchy-a/releases/download/v0.4.8/index.toml}
@@ -108,7 +110,8 @@ while (( SECONDS < deadline )); do
     # device comes back the same way, so the Pongo upload is refused. Keep
     # selecting configuration 1 for as long as the installer runs.
     cfglog="$ROOT/logs/usb-dfu-configure-$(date +%Y%m%d-%H%M%S).log"
-    python3 "$ROOT/scripts/core/usb-dfu-configure.py" --log "$cfglog" >>"$LOG" 2>&1 9>&- &
+    cpu_housekeeping python3 "$ROOT/scripts/core/usb-dfu-configure.py" \
+      --log "$cfglog" >>"$LOG" 2>&1 9>&- &
     DFU_CONFIGURE_PID=$!
     trap 'kill "$DFU_CONFIGURE_PID" 2>/dev/null || true' EXIT
     log "usb-dfu-configure started (pid $DFU_CONFIGURE_PID); log: $cfglog"

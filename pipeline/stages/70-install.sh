@@ -96,8 +96,13 @@ host_apply_profile "${PROFILE:-baseline}" "$(dfu_dir)" || {
   exit 1
 }
 
-notify_action "$SCOPE" "at PATCH keep hands off the cable; gaster resets USB and Orchard resets the port itself"
-notify_action "$SCOPE" "do NOT unplug: physical unplugs interrupt enumeration; wait for PWND or the tool's failure line"
+if patch_timing_is_auto; then
+  notify_action "$SCOPE" "at PATCH: keep hands off the cable; Orchard resets USB and the port itself"
+  notify_action "$SCOPE" "do NOT unplug: physical unplugs interrupt enumeration; wait for PWND or the tool's failure line"
+else
+  notify_action "$SCOPE" "at PATCH follow the manual replug countdown; HOLD Home while plugging back and keep holding Home ~5s; repeat once"
+  notify_action "$SCOPE" "if it fails press Ctrl-C; never press Enter at a recovery prompt"
+fi
 notify_step "$SCOPE" "running the proven installer (ASSUME_YES=1; its own ERASE prompt is already satisfied)"
 console="$PIPELINE_LOG_DIR/70-install-console-$(date +%H%M%S).log"
 ptylog="$PIPELINE_LOG_DIR/70-install-pty-$(date +%H%M%S).log"
@@ -116,6 +121,7 @@ cleanup_installer_watch() {
 }
 trap cleanup_installer_watch EXIT INT TERM
 (
+  cpu_pin_self
   logfile=""
   for _ in $(seq 1 60); do
     newest=$(ls -1t "$ROOT"/logs/install-pty-*.log 2>/dev/null | head -1)

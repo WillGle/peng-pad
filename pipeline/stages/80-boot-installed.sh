@@ -82,7 +82,11 @@ command -v setsid >/dev/null 2>&1 || {
   exit 1
 }
 
-notify_action "$SCOPE" "at PATCH: keep hands off the cable; Orchard resets USB and the port itself"
+if patch_timing_is_auto; then
+  notify_action "$SCOPE" "at PATCH: keep hands off the cable; Orchard resets USB and the port itself"
+else
+  notify_action "$SCOPE" "at PATCH follow the manual replug countdown; HOLD Home while plugging back and keep holding Home ~5s"
+fi
 notify_step "$SCOPE" "starting scripts/core/orchard-stable.sh launch --ibss for the installed system"
 setsid bash -c '
   exec 9>&- 2>/dev/null || true
@@ -98,6 +102,11 @@ setsid bash -c '
   env -u ORCHARD_PATCHED "$ORCHARD_STABLE" launch --ibss --busy-cpu --wait 0 --log "$launchlog" \
   >"$outfile" 2>&1 &
 launcher=$!
+
+# The Orchard launcher inherited the full CPU affinity mask when forked above.
+# Pin only this stage's own polling loop to the housekeeping core so it cannot
+# preempt gaster on its --busy-cpu core.
+cpu_pin_self
 
 for _ in $(seq 1 50); do
   [ -s "$pidfile" ] && break
@@ -133,14 +142,17 @@ cleanup_watchers() {
 trap cleanup_watchers EXIT INT TERM
 
 if [ -r /dev/tty ] && [ -w /dev/tty ]; then
-  tail -n +1 -F "$outfile" >/dev/tty 2>&1 9>&- &
+  cpu_housekeeping tail -n +1 -F "$outfile" >/dev/tty 2>&1 9>&- &
   tty_tail_pid=$!
 fi
 
-patch_watch_reset
-while IFS= read -r line; do
-  patch_watch_line replug "$line"
-done < <(tail -n +1 -F "$launchlog" 2>/dev/null 9>&-) 9>&- &
+(
+  cpu_pin_self
+  patch_watch_reset
+  while IFS= read -r line; do
+    patch_watch_line replug "$line"
+  done < <(tail -n +1 -F "$launchlog" 2>/dev/null 9>&-)
+) 9>&- &
 orchard_watch_pid=$!
 
 # 4. Wait for the m1n1/Orchard gadget. A launcher that exits 0 may still have

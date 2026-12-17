@@ -14,13 +14,13 @@ Three layers, cheapest first: offline tests on the host, guest tests in QEMU or 
 ```sh
 bash -n pipeline/run.sh pipeline/lib.sh pipeline/stages/*.sh \
   pipeline/engine/*.sh lib/*.sh debug/*.sh scripts/*.sh tests/*.sh
-./tests/run-all.sh --quick     # syntax + 157-test offline suite + install preflight
+./tests/run-all.sh --quick     # syntax + 177-test offline suite + install preflight
 ./tests/run-all.sh             # also hashes the 2.8 GB IPSW
 ./debug/image.sh --hash        # image size + SHA-256
 ./debug/state.sh               # checkpoint, gates, lock
 ```
 
-Expected: `PASS` with warnings only, 157 offline tests pass, image hash matches `SHA256SUMS-v3`, lock is free when idle.
+Expected: `PASS` with warnings only, 177 offline tests pass, image hash matches `SHA256SUMS-v3`, lock is free when idle.
 
 ## 2. Guest and image tests
 
@@ -37,6 +37,8 @@ Needs: cold DFU from off, exactly one `05ac:1227`, writable node, no `1281`/`101
 ```
 
 **Hardware result.** 2026-12-06 20:21: the disk-mode chain passed all five checks below on the iPad (run `20261206-152540`). Setup and evidence are in [AGENT-PROMPT-IPAD-BOOT.md](AGENT-PROMPT-IPAD-BOOT.md). Two more cold boots and the warm-restart test remain before the chain counts as reliable.
+
+Script fixes on 2026-12-18 (default manual 0/1/6/7 countdown with Home-hold instructions, Orchard port reset disabled in manual mode, watchers/poll/helper pinned to housekeeping CPU 0, 1 s polling) pass the offline suite; they have not yet been tested on hardware. The next cold-DFU boot is the first hardware check of these fixes.
 
 Pass order:
 
