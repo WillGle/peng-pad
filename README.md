@@ -14,8 +14,8 @@ The boot chain comes first. Distro work starts only when DFU → exploit → iBS
 ## Current state (2026-12-07)
 
 - A host-backed `mode=disk` boot worked on 2026-12-06 20:21. It reached PWND, sent iBSS/iBEC/m1n1, showed `05ac:1014`, answered SSH, had root on `/dev/nbd0p2`, and set `BOOT_OK=1`. Run `20261206-152540` is the evidence.
-- The setup that worked is frozen for the boot route: `orchard-disklog` SHA-256 `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset, no `ORCHARD_PORT_RESET_SECONDS` override, no `PATCH_TIMING=auto`. Use the manual countdown: `[0s]` unplug, `[1s]` plug, `[6s]` unplug, `[7s]` plug.
-- Later attempts on 2026-12-07 failed before PWND. The checkra1n route was also tried and closed: checkm8 works, the Pongo handover does not. The next variable to try is a host reboot (fresh USB state).
+- The setup that worked is frozen for the boot route: `orchard-disklog` SHA-256 `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset, no `ORCHARD_PORT_RESET_SECONDS` override, and `PATCH_TIMING=auto` (hands off; Orchard resets USB and the port itself). Do not unplug the cable at PATCH: manual unplugs produce `descriptor/start: -19` and break enumeration.
+- Later attempts on 2026-12-07 failed before PWND. The checkra1n route was also tried and closed: checkm8 works, the Pongo handover does not. On 2026-12-18 the five manual-unplug attempts reached PATCH and ended in Recovery; the first hands-off attempt (`20261218-031728`) failed after `SETUP` and before `SPRAY`/`PATCH` with `-110` config-read timeouts and `Waiting for the USB handle`. Cold DFU and retry unchanged.
 - The checkpoint still points at the old image path from before the repo rename. New runs resolve the image from `build/` inside this repo. If a run complains about a missing image, start a new run with `--new-run --mode disk`.
 
 ## Run it

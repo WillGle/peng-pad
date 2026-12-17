@@ -506,7 +506,7 @@ TAIL_PID=$!
 log "PATCH watcher active; tailing $ORCHARD_LOG"
 
 if [ "$PROFILE" = baseline ]; then
-  notify_action replug "at PATCH: do NOT unplug while the device is present; follow the device-state ACTION"
+  notify_action replug "at PATCH: keep hands off the cable; Orchard resets USB and the port itself; follow the device-state ACTION"
 fi
 log "starting Orchard at $(date -Is)"
 "${LAUNCH[@]}" 2>&1 | stdout_filter

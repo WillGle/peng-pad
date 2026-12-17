@@ -2,14 +2,17 @@
 # State-driven PATCH/replug guidance for the boot engine and the install stages.
 #
 # The USB bus is authoritative, never a countdown:
-#   - before pwned DFU, a missing 05ac:1227 may need one unplug/replug;
+#   - after PATCH, follow Orchard's own sequence: keep hands off the cable;
+#     gaster resets USB itself and Orchard's port-reset watcher toggles the
+#     port after 10 s if the device does not return;
 #   - after pwned DFU/iBSS starts, USB drops are normal and must not prompt;
 #   - a recovery prompt after a failure must not be auto-answered.
 #
-# The replug countdown and the post-countdown USB watch run in a detached
-# helper with absolute millisecond deadlines. The log reader never sleeps
-# while the countdown runs, so PATCH/ACTION lines are emitted on time and
-# PWND/iBSS/failure lines are handled as soon as they appear.
+# The default is PATCH_TIMING=auto (hands off). A manual countdown is available
+# only as an explicit experiment: PATCH_TIMING="0 1 6 7". It runs in a detached
+# helper with absolute millisecond deadlines so the log reader never sleeps;
+# PWND/iBSS/failure lines are still handled immediately, and state lines are
+# suppressed while the manual countdown is active so they cannot contradict it.
 #
 # Usage:
 #   patch_watch_reset
@@ -42,7 +45,23 @@ patch_watch_reset() {
   PATCH_IBSS=0
   PATCH_REPLUG_PROMPTED=0
   PATCH_COUNTDOWN=0
+  PATCH_COUNTDOWN_UNTIL_MS=0
+  PATCH_DFU_PLAIN_NOTED=0
   PATCH_FAILED=0
+}
+
+_patch_timing_is_auto() {
+  [ "${PATCH_TIMING:-auto}" = auto ]
+}
+
+# True only while a manual countdown is running. State lines from Orchard are
+# stale or contradictory during that window; the helper reports state after it.
+_patch_countdown_active() {
+  [ "${PATCH_COUNTDOWN:-0}" = 1 ] || return 1
+  local until_ms=${PATCH_COUNTDOWN_UNTIL_MS:-0} now
+  [ "$until_ms" -gt 0 ] || return 1
+  now=$(_patch_now_ms)
+  [ "$now" -lt "$until_ms" ]
 }
 
 _patch_now_ms() {
@@ -169,24 +188,29 @@ patch_watch_line() {
       PATCH_IBSS=0
       PATCH_REPLUG_PROMPTED=0
       PATCH_COUNTDOWN=0
+      PATCH_COUNTDOWN_UNTIL_MS=0
+      PATCH_DFU_PLAIN_NOTED=0
       PATCH_FAILED=0
       notify_step "$scope" "Stage: PATCH reached; gaster is working"
-      if [ "${PATCH_TIMING:-0 1 6 7}" = auto ]; then
-        notify_info "$scope" "hands off: Orchard power-cycles the port itself; do NOT unplug"
+      if _patch_timing_is_auto; then
+        notify_info "$scope" "strict Orchard sequence: keep hands off the cable; gaster resets USB and Orchard resets the port after ~10 s if needed"
       else
-        notify_info "$scope" "hold the cable; countdown: [0s] unplug, [1s] plug, [6s] unplug, [7s] plug"
+        notify_info "$scope" "manual override active; hold the cable; countdown: [0s] unplug, [1s] plug, [6s] unplug, [7s] plug"
       fi
       ;;
 
     *"Unplug and replug the device now"*)
-      # The proven schedule: two unplug/replug cycles, then wait for PWND.
-      # Runs that used it (04:18, 13:11, 15:26, 20:21) reached iBSS/1014.
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
-        PATCH_COUNTDOWN=1
-        if [ "${PATCH_TIMING:-0 1 6 7}" = auto ]; then
-          notify_info "$scope" "hands off: Orchard power-cycles the port itself; do NOT unplug"
+        if _patch_timing_is_auto; then
+          # gaster's upstream line is handled by Orchard's own gaster loop and
+          # port-reset watcher; a physical unplug interrupts enumeration.
+          notify_info "$scope" "hands off: Orchard resets the device itself; do NOT unplug the cable"
           return 0
         fi
+        PATCH_COUNTDOWN=1
+        local -a t=(${PATCH_TIMING})
+        local last=${t[${#t[@]}-1]}
+        PATCH_COUNTDOWN_UNTIL_MS=$(( $(_patch_now_ms) + (last + 3) * 1000 ))
         notify_warn "$scope" "countdown starts now; get the cable"
         _patch_start_helper "$scope"
       fi
@@ -209,42 +233,76 @@ patch_watch_line() {
       ;;
 
     *"USB port reset: not needed, the device came back by itself"*)
+      _patch_countdown_active && return 0
       notify_info "$scope" "device self-recovered; leave the cable connected"
       ;;
 
+    *"USB port reset: the device dropped after the exploit"*)
+      _patch_countdown_active && return 0
+      if _patch_timing_is_auto; then
+        notify_info "$scope" "Orchard sequence: waiting 10 s for the device, then it resets the USB port; keep hands off"
+      fi
+      ;;
+
+    *"USB port reset "[0-9]*)
+      _patch_countdown_active && return 0
+      notify_info "$scope" "Orchard is resetting the USB port; keep hands off the cable"
+      ;;
+
     *"USB now: no Apple device"*)
-      # Non-blocking: the countdown helper owns post-PATCH waiting. Before the
-      # countdown line, report the state once without stalling the log reader.
+      # Non-blocking: the helper owns post-PATCH waiting only in manual mode.
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_PWNED" = 0 ] &&
-         [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_FAILED" = 0 ] &&
-         [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_REPLUG_PROMPTED" = 0 ]; then
-        local state=plain
-        if usb_has_product 1227; then
-          declare -F usb_pwnd_state >/dev/null && state=$(usb_pwnd_state)
-          if [ "$state" = pwned ]; then
-            PATCH_PWNED=1
-            notify_ok "$scope" "pwned DFU reached (PWND); stay connected"
-          else
-            notify_info "$scope" "device returned by itself (DFU without PWND); gaster is still working, do not replug"
+         [ "$PATCH_IBSS" = 0 ] && [ "$PATCH_FAILED" = 0 ]; then
+        if _patch_timing_is_auto; then
+          if [ "$PATCH_REPLUG_PROMPTED" = 0 ]; then
+            PATCH_REPLUG_PROMPTED=1
+            notify_info "$scope" "device dropped after PATCH; keep hands off: Orchard resets the USB port after ~10 s if it does not return"
           fi
-        elif usb_has_product 1281; then
-          notify_info "$scope" "device is in Recovery 05ac:1281; do not replug yet"
-        elif usb_has_product 1014; then
-          notify_info "$scope" "Orchard Linux gadget is up; do not replug"
-        else
-          PATCH_REPLUG_PROMPTED=1
-          notify_action "$scope" "still absent: UNPLUG the cable and plug it back TWICE, about 2 s apart"
+          return 0
+        fi
+        _patch_countdown_active && return 0
+        if [ "$PATCH_COUNTDOWN" = 0 ] && [ "$PATCH_REPLUG_PROMPTED" = 0 ]; then
+          local state=plain
+          if usb_has_product 1227; then
+            declare -F usb_pwnd_state >/dev/null && state=$(usb_pwnd_state)
+            if [ "$state" = pwned ]; then
+              PATCH_PWNED=1
+              notify_ok "$scope" "pwned DFU reached (PWND); stay connected"
+            else
+              notify_info "$scope" "device returned by itself (DFU without PWND); gaster is still working, do not replug"
+            fi
+          elif usb_has_product 1281; then
+            notify_info "$scope" "device is in Recovery 05ac:1281; do not replug yet"
+          elif usb_has_product 1014; then
+            notify_info "$scope" "Orchard Linux gadget is up; do not replug"
+          else
+            PATCH_REPLUG_PROMPTED=1
+            notify_action "$scope" "still absent: UNPLUG the cable and plug it back TWICE, about 2 s apart"
+          fi
         fi
       fi
       ;;
 
     *"USB now: Dfu"*)
+      if _patch_countdown_active; then return 0; fi
       if [ "$PATCH_SEEN" = 1 ] && [ "$PATCH_FAILED" = 0 ]; then
-        notify_info "$scope" "device is back in DFU; do not unplug"
+        local state=plain
+        declare -F usb_pwnd_state >/dev/null && state=$(usb_pwnd_state)
+        if [ "$state" = pwned ]; then
+          if [ "$PATCH_PWNED" = 0 ]; then
+            PATCH_PWNED=1
+            patch_stop_helper
+            notify_ok "$scope" "pwned DFU reached (PWND); stay connected"
+          fi
+        elif [ "$PATCH_DFU_PLAIN_NOTED" = 0 ]; then
+          PATCH_DFU_PLAIN_NOTED=1
+          notify_info "$scope" "device is back in DFU without PWND yet; keep hands off, do not replug"
+        fi
       fi
       ;;
 
     *"USB now: Recovery"*)
+      _patch_countdown_active && return 0
       notify_info "$scope" "Recovery 05ac:1281 is transient; do not replug while it is present"
       ;;
 

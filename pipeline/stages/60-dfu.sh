@@ -23,7 +23,7 @@ fi
 
 host_dfu_prepare || exit 1
 dfu_acquire "$SCOPE" \
-  "With the iPad completely off, connect USB, then hold Power 3s, hold Power+Home 10s, release Power and keep Home 5s" \
+  "With the iPad completely off, connect USB; hold Home+Power together 10s, let go of Power, keep holding Home 10s; let go when DFU appears" \
   "${DFU_WAIT_SECONDS:-300}" || exit 1
 
 dir=$(dfu_state_dir) || {

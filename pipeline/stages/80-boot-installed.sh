@@ -51,7 +51,7 @@ if ! usb_has_product 1227; then
   notify_action "$SCOPE" "do not disconnect the cable while the installer finishes"
 fi
 dfu_acquire "$SCOPE" \
-  "Đưa iPad về DFU rồi tiếp tục: power off 10-15s, connect USB, hold Power 3s, Power+Home 10s, release Power and keep Home 5s" \
+  "Đưa iPad về DFU rồi tiếp tục: power off 10-15s, connect USB, hold Home+Power together 10s, let go of Power, keep holding Home 10s; let go when DFU appears" \
   "${DFU_WAIT_SECONDS:-300}" || exit 1
 
 # The long install can let udev rebind apple_mfi_fastcharge. Re-apply the same
@@ -82,7 +82,7 @@ command -v setsid >/dev/null 2>&1 || {
   exit 1
 }
 
-notify_action "$SCOPE" "at PATCH: do NOT unplug while the device is present; follow the device-state ACTION"
+notify_action "$SCOPE" "at PATCH: keep hands off the cable; Orchard resets USB and the port itself"
 notify_step "$SCOPE" "starting scripts/core/orchard-stable.sh launch --ibss for the installed system"
 setsid bash -c '
   exec 9>&- 2>/dev/null || true

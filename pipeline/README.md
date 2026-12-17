@@ -86,7 +86,8 @@ ALLOW_INTERNAL=1 ./pipeline/run.sh install --from 40-wipe
 
 Settings: `DFU_WAIT_SECONDS`, `GUEST_WAIT_SECONDS`, `BOOT_WAIT_SECONDS`,
 `POWEROFF_WAIT_SECONDS`, `MODE`, `IMAGE`, `PROFILE`, `ALLOW_INTERNAL`,
-`PIPELINE_ASSUME_YES`, `ORCHARD_INDEX`, `PATCH_TIMING` (default `0 1 6 7`), `PATCH_START_DELAY`.
+`PIPELINE_ASSUME_YES`, `ORCHARD_INDEX`, `PATCH_TIMING` (default `auto`, hands
+off to Orchard's own port reset; `"0 1 6 7"` is an opt-in manual experiment), `PATCH_START_DELAY`.
 
 ## When a stage fails
 
@@ -95,9 +96,10 @@ Keep logs and checkpoint. Put the iPad in a known state. Then rerun the right st
 ```sh
 ./pipeline/run.sh --cleanup
 
-# Power off 10-15 s, then DFU from off:
-#   Power 3 s, keep it, press Home 10 s, release Power, keep Home 5 s.
-# Do not enter DFU from recovery. At PATCH, follow the ACTION line only.
+# Power off 10-15 s, then DFU from off (Orchard's steps):
+#   connect USB, hold Home+Power together ~10 s, let go of Power,
+#   keep holding Home ~10 s; let go when 05ac:1227 appears.
+# Do not enter DFU from recovery. At PATCH keep hands off the cable.
 
 ./pipeline/run.sh --from 10-dfu
 ALLOW_INTERNAL=1 ./pipeline/run.sh install --from 60-dfu

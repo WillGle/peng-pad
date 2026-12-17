@@ -529,20 +529,41 @@ assert_rc "wait_single_product fails fast on normal iOS" 1
 assert_contains "wait_single_product explains normal iOS" "booted normal iOS" "$LAST_OUT"
 
 # PATCH guidance must be driven by USB state and must go quiet after pwned/iBSS.
+# Default auto mode keeps hands off and lets Orchard reset the port itself.
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
+  usb_has_product() { return 1; }
+  PATCH_HELPER_PID_FILE=$2
+  patch_watch_reset
+  patch_watch_line test "Stage: PATCH"
+  patch_watch_line test "Unplug and replug the device now"
+  patch_watch_line test "USB now: no Apple device"
+  [ ! -e "$PATCH_HELPER_PID_FILE" ] || { echo "helper-started"; exit 1; }
+' _ "$ROOT" "$TEST_TMP/auto-replug.pid"
+assert_rc "default PATCH timing is hands-off and starts no helper" 0
+assert_contains "default PATCH guidance says keep hands off" "keep hands off" "$LAST_OUT"
+if printf '%s\n' "$LAST_OUT" | grep -qE 'UNPLUG NOW|UNPLUG the cable'; then
+  not_ok "default PATCH guidance never asks to unplug" "$LAST_OUT"
+else
+  ok "default PATCH guidance never asks to unplug"
+fi
+# Explicit manual countdown remains an opt-in experiment.
+run_cmd bash -c '
+  . "$1/lib/notify.sh"
+  . "$1/lib/patch.sh"
+  PATCH_TIMING="0 1 6 7"
   usb_has_product() { return 1; }
   sleep() { :; }
   patch_watch_reset
   patch_watch_line test "Stage: PATCH"
   patch_watch_line test "USB now: no Apple device"
 ' _ "$ROOT"
-assert_rc "patch watcher prompts once for an absent device" 0
-assert_contains "patch watcher names the single replug" "UNPLUG the cable and plug it back TWICE" "$LAST_OUT"
+assert_rc "manual PATCH watcher prompts once for an absent device" 0
+assert_contains "manual PATCH watcher names the replug" "UNPLUG the cable and plug it back TWICE" "$LAST_OUT"
 [ "$(printf '%s\n' "$LAST_OUT" | grep -c 'UNPLUG the cable')" = 1 ] &&
-  ok "patch watcher does not repeat the absent prompt" ||
-  not_ok "patch watcher does not repeat the absent prompt" "$LAST_OUT"
+  ok "manual PATCH watcher does not repeat the absent prompt" ||
+  not_ok "manual PATCH watcher does not repeat the absent prompt" "$LAST_OUT"
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
@@ -555,7 +576,7 @@ run_cmd bash -c '
   patch_watch_line test "USB now: no Apple device"
 ' _ "$ROOT"
 assert_rc "patch watcher accepts pwned DFU" 0
-if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG the cable'; then
+if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG'; then
   not_ok "patch watcher stays quiet after pwned DFU" "$LAST_OUT"
 else
   ok "patch watcher stays quiet after pwned DFU"
@@ -572,7 +593,7 @@ run_cmd bash -c '
   patch_watch_line test "USB now: Recovery"
 ' _ "$ROOT"
 assert_rc "patch watcher accepts iBSS drops" 0
-if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG the cable'; then
+if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG'; then
   not_ok "patch watcher stays quiet during iBSS" "$LAST_OUT"
 else
   ok "patch watcher stays quiet during iBSS"
@@ -580,14 +601,15 @@ fi
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
+  PATCH_TIMING="0 1 6 7"
   usb_has_product() { return 0; }
   sleep() { :; }
   patch_watch_reset
   patch_watch_line test "Stage: PATCH"
   patch_watch_line test "USB now: no Apple device"
 ' _ "$ROOT"
-assert_rc "patch watcher checks USB before prompting" 0
-assert_contains "patch watcher sees a self-recovered device" "device returned by itself" "$LAST_OUT"
+assert_rc "manual PATCH watcher checks USB before prompting" 0
+assert_contains "manual PATCH watcher sees a self-recovered device" "device returned by itself" "$LAST_OUT"
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
@@ -599,15 +621,36 @@ run_cmd bash -c '
   patch_watch_line test "USB now: no Apple device"
 ' _ "$ROOT"
 assert_rc "patch watcher accepts a failed attempt" 0
-if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG the cable'; then
+if printf '%s\n' "$LAST_OUT" | grep -q 'UNPLUG'; then
   not_ok "patch watcher stays quiet after a failed attempt" "$LAST_OUT"
 else
   ok "patch watcher stays quiet after a failed attempt"
+fi
+# During an active manual countdown, Orchard state lines must not contradict it.
+run_cmd bash -c '
+  . "$1/lib/notify.sh"
+  . "$1/lib/patch.sh"
+  usb_has_product() { return 1; }
+  patch_watch_reset
+  patch_watch_line test "Stage: PATCH"
+  PATCH_COUNTDOWN=1
+  PATCH_COUNTDOWN_UNTIL_MS=$(( $(_patch_now_ms) + 5000 ))
+  patch_watch_line test "USB port reset: not needed, the device came back by itself"
+  patch_watch_line test "USB now: Dfu at 1-1"
+  patch_watch_line test "USB now: Recovery at 1-1"
+  patch_watch_line test "USB now: no Apple device"
+' _ "$ROOT"
+assert_rc "manual countdown suppresses stale state lines" 0
+if printf '%s\n' "$LAST_OUT" | grep -qE 'self-recovered|back in DFU|Recovery 05ac:1281 is transient|still absent'; then
+  not_ok "manual countdown state lines are suppressed" "$LAST_OUT"
+else
+  ok "manual countdown state lines are suppressed"
 fi
 
 run_cmd bash -c '
   . "$1/lib/notify.sh"
   . "$1/lib/patch.sh"
+  PATCH_TIMING="0 1 6 7"
   usb_has_product() { return 1; }
   PATCH_HELPER_PID_FILE=$2
   start=$(date +%s%3N)
@@ -624,8 +667,13 @@ run_cmd bash -c '
   if kill -0 "$pid" 2>/dev/null; then echo "helper-alive pid=$pid"; exit 1; fi
   echo "elapsed=$elapsed"
 ' _ "$ROOT" "$TEST_TMP/replug-helper-test.pid"
-assert_rc "PATCH countdown runs in the background and is cleaned up" 0
-assert_contains "PATCH watcher returns without blocking on the countdown" "elapsed=" "$LAST_OUT"
+assert_rc "manual PATCH countdown runs in the background and is cleaned up" 0
+assert_contains "manual PATCH watcher returns without blocking on the countdown" "elapsed=" "$LAST_OUT"
+grep -q 'hold Home+Power together 10s' "$ROOT/pipeline/stages/60-dfu.sh" &&
+  grep -q 'keep holding Home 10s' "$ROOT/pipeline/stages/60-dfu.sh" &&
+  grep -q 'keep holding Home ~10 s' "$ROOT/scripts/core/ibss-install-pty.sh" &&
+  ok "DFU prompts use Orchard's Home+Power sequence" ||
+  not_ok "DFU prompts use Orchard's Home+Power sequence"
 run_cmd bash -c '
   . "$1/lib/patch.sh"
   ms=$(_patch_now_ms)

@@ -151,7 +151,7 @@ while :; do
     # a source of missed exploit windows.
     if [ -t 0 ] && [ "${PIPELINE_ASSUME_YES:-0}" != "1" ]; then
       notify_action "$SCOPE" "hand on the cable; be ready at PATCH (~10 s after launch)"
-      notify_action "$SCOPE" "at PATCH follow the device-state ACTION; do not unplug while the device is present"
+      notify_action "$SCOPE" "at PATCH keep hands off: Orchard resets USB and the port itself; do not unplug"
       printf 'Press Enter when ready: '
       read -r _ || true
     fi
@@ -180,7 +180,7 @@ while :; do
 done
 
 notify_info "$SCOPE" "waiting for the configured 05ac:1014 gadget (up to ${BOOT_WAIT_SECONDS:-900}s)"
-notify_action "$SCOPE" "keep the cable ready: at PATCH follow the device-state ACTION; do not unplug while present"
+notify_action "$SCOPE" "keep hands off the cable: at PATCH Orchard resets USB and the port itself"
 
 if ! wait_single_product 1014 "${BOOT_WAIT_SECONDS:-900}" "$SCOPE" "$pid" "$outfile" "$statusfile"; then
   if engine_is_ours; then

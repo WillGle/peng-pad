@@ -80,13 +80,12 @@ fi
 
 cat <<'EOF'
 
-DFU sequence for iPad Air 1:
+DFU sequence for iPad Air 1 (Orchard's Home+Power steps):
   1. Hold Power 10–15 s to power off completely.
   2. Connect the USB data cable directly (no hub).
-  3. Hold Power 3 s.
-  4. Keep holding Power, hold Home 10 s.
-  5. Release Power, keep holding Home 5 s.
-  6. Screen stays black; the host must see 05ac:1227.
+  3. Hold Home and Power together ~10 s.
+  4. Let go of Power, keep holding Home ~10 s.
+  5. Let go when the host sees 05ac:1227; the screen stays black.
 
 Waiting for DFU now...
 EOF

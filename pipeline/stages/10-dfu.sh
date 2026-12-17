@@ -25,7 +25,7 @@ host_dfu_prepare || exit 1
 notify_info "$SCOPE" "autoprobe left at $(host_autoprobe_read); 20-boot applies the selected profile"
 
 dfu_acquire "$SCOPE" \
-  "Power the iPad off (hold Power 10-15s), connect the USB data cable, then hold Power+Home for the DFU sequence" \
+  "Power the iPad off (hold Power 10-15s), connect USB, hold Home+Power together 10s, release Power and keep holding Home 10s; let go when DFU appears" \
   "${DFU_WAIT_SECONDS:-300}" || exit 1
 
 dir=$(dfu_state_dir) || {

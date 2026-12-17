@@ -96,8 +96,8 @@ host_apply_profile "${PROFILE:-baseline}" "$(dfu_dir)" || {
   exit 1
 }
 
-notify_action "$SCOPE" "watch this terminal at PATCH; follow the device-state ACTION, not a fixed countdown"
-notify_action "$SCOPE" "do NOT unplug while the device is present; if the log says 'no Apple device', unplug/replug ONCE"
+notify_action "$SCOPE" "at PATCH keep hands off the cable; gaster resets USB and Orchard resets the port itself"
+notify_action "$SCOPE" "do NOT unplug: physical unplugs interrupt enumeration; wait for PWND or the tool's failure line"
 notify_step "$SCOPE" "running the proven installer (ASSUME_YES=1; its own ERASE prompt is already satisfied)"
 console="$PIPELINE_LOG_DIR/70-install-console-$(date +%H%M%S).log"
 ptylog="$PIPELINE_LOG_DIR/70-install-pty-$(date +%H%M%S).log"

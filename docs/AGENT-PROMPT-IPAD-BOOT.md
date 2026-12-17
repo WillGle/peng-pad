@@ -1,6 +1,6 @@
 # Agent handoff — iPad Air 1 boot chain
 
-Last updated: **2026-12-16**.
+Last updated: **2026-12-18 03:27**.
 
 ## Goal
 
@@ -26,11 +26,11 @@ Keep this exact setup for the boot route:
 1. `orchard-disklog` 0.3.15 build, SHA-256 `beb8d7a1c4f3f9d67d89fdbf46b8fd583627db41d5c4f82bcab89ae91e73d939`.
 2. The install route uses the same binary. `ibss-install-pty.sh` sets `ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog` when it is not set. The 20:30 install failed with `orchard-patched` 0.3.20 (SETUP won in 1 try, no PWND). The 20:21 boot used 0.3.15.
 3. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
-4. Port reset stays at Orchard's default (10 s, up to 3 tries). The boot profile keeps the full `udevadm trigger --subsystem-match=usb` used by the 20:21 run; it is not narrowed to one vendor. No `PATCH_TIMING=auto`.
-5. Manual countdown: `[0s]` unplug, `[1s]` plug, `[6s]` unplug, `[7s]` plug. Then hands off.
+4. Port reset stays at Orchard's default (10 s, up to 3 tries). The boot profile keeps the full `udevadm trigger --subsystem-match=usb` used by the 20:21 run; it is not narrowed to one vendor.
+5. Follow Orchard's own post-PATCH sequence: **keep hands off the cable**. gaster resets USB itself and Orchard's port-reset watcher toggles the port after 10 s if the device has not returned (`PATCH_TIMING=auto`, now the default).
 6. The run used USB path `1-2`. The port was not the cause.
 
-`SETUP` showed 0 bytes and the exploit still worked. The byte count is not a pass signal. The second physical replug at `[6s]`/`[7s]` was the step that mattered. PWND came about 5.5 s after it.
+`SETUP` showed 0 bytes and the exploit still worked. The byte count is not a pass signal. The 15:26 and 20:21 kernel logs also contain transient `unable to read config index 0 descriptor/start: -110` timeouts, but zero `-19` (ENODEV): the device came back through gaster's USB reset, the kernel's 5 s retry/power cycle, or Orchard's port reset. The five manual-countdown attempts (02:09–02:45) are the only ones with `-19`, from the operator unplugging during enumeration; all five ended in Recovery instead of PWND. Do not touch the cable at PATCH.
 
 Do not change the watcher timing, the disklog binary, or the abort and env settings for the boot route.
 
@@ -43,29 +43,51 @@ The gaster route kept reaching PATCH and then failing to reach PWND.
 - Selecting config 1 through usbfs made checkra1n start at once (checkm8 worked, `Booting PongoOS…`), but the download-mode device came back unconfigured too. Pongo upload was refused. The iPad came back as Recovery `1281`. Orchard reported `Pongo did not appear on USB`.
 - `scripts/core/usb-dfu-configure.py` now sets config 1 on every `1227` while an installer runs. It stops on exit.
 - checkra1n 0.1337.3 with its own Pongo was also tried. Same result: `Checkmate!`, then Recovery `1281` instead of Pongo `4141`. **The checkra1n route is closed.** checkm8 works on this A7. The Pongo handover does not.
-- The 02:41 ibss try (cold DFU, set up, countdown followed) reached `SETUP won after 77 tries, 0 bytes`, `SPRAY`, `PATCH`. At the second unplug the iPad came back as Recovery `1281` and stayed there through three port resets. The port reset itself was fine. The BootROM had already started iBoot, so no PWND state was left.
+- The 02:41 ibss try (cold DFU, manual countdown followed) reached `SETUP won after 77 tries, 0 bytes`, `SPRAY`, `PATCH`. The manual unplugs produced `descriptor/start: -19`; the iPad came back as Recovery `1281` and stayed there through three port resets. The port reset itself was fine. The BootROM had already started iBoot, so no PWND state was left.
+- The 03:18 hands-off try (`20261218-031728`, new `PATCH_TIMING=auto` code) failed **before** `SPRAY`/`PATCH`. Gaster won `SETUP` after 904 attempts (`0 to 2048 bytes went out`), then only printed `[libusb] Waiting for the USB handle`. Orchard's port resets 1–3 arrived at 48.3/91.8/97.4 s after the drop, kernel showed repeated `unable to read config index 0 descriptor/start: -110`, and gaster hit its 120 s limit. There was no manual unplug, no `Stage: SPRAY`/`Stage: PATCH`, and no `PWND:[gaster]`. So the hands-off PATCH sequence has still not been exercised on hardware; this run was a SETUP/re-enumeration miss. Keep the logs, cold DFU, and retry unchanged.
 - Host had been up since 19:15 (7+ hours, dozens of port resets). The next untried variable is a host reboot for fresh USB state.
 
 ## Script state after the 2026-12-18 attempts
 
-Two attempts (02:09 and 02:19) reached gaster `PATCH` and then went to Recovery `1281`
-without `PWND:[gaster]`; the logs are `logs/pipeline/20261218-020941/` and
-`logs/pipeline/20261218-021949/`.
+Attempts `20261218-020941`, `021949`, `022537`, `024105` and `024522` all
+reached gaster `PATCH` and then went to Recovery `1281` without `PWND:[gaster]`.
+Every one of them has `unable to read config index 0 descriptor/start: -19`
+in `journalctl -k` right after PATCH, while the successful boots (boots `-7`,
+`-6`, `-5` at their winning runs) have zero `-19` entries. `-19` is ENODEV: a
+physical unplug aborted a config-descriptor read. The script's manual replug
+countdown was causing those failures, not fixing them.
 
-Script fixes after comparing with the 20:21 commit `665ad8b`:
-- `lib/patch.sh`: countdown and post-PATCH watch run in a detached helper with
-  absolute millisecond deadlines; the log reader no longer sleeps, so ACTION
-  lines do not drift and PWND/failure lines are handled immediately.
+The later hands-off attempt `20261218-031728` has zero `-19` (no one touched
+the cable) and failed earlier, at the end of `SETUP` / entry to `SPRAY`, with
+`-110` config-read timeouts. That is a different failure: gaster never reached
+`Stage: SPRAY` or `Stage: PATCH`.
+
+The manual unplug countdown (`0 1 6 7`) is no longer the default. `lib/patch.sh`
+now defaults to `PATCH_TIMING=auto`, which strictly follows Orchard's own
+sequence:
+
+- `Stage: PATCH` -> gaster prints its upstream "Unplug and replug" line, but
+  Orchard's gaster loop resets USB and Orchard's port-reset watcher toggles the
+  port after 10 s if the device is not back. The operator keeps hands off.
+- `USB now: no Apple device` -> INFO only: Orchard will reset the port after
+  ~10 s; no `ACTION` to unplug is printed.
+- `USB port reset N` -> Orchard is acting; keep hands off.
+- `Now you can boot untrusted images.` -> `PWND:[gaster]` reached.
+- Manual `PATCH_TIMING="0 1 6 7"` remains available only as an explicit
+  experiment; during that countdown stale state lines are suppressed.
+
+Other script fixes from comparing with commit `665ad8b`:
 - `pipeline/stages/20-boot.sh`: `Press Enter when ready` now comes **before**
   applying the USB profile; profile + launch happen back-to-back.
-- `pipeline/lib.sh` and `pipeline/engine/boot-engine.sh`: restored the full
-  `udevadm trigger --subsystem-match=usb` that the 20:21 run used.
 - `pipeline/engine/boot-engine.sh`: cleanup kills the watcher process tree and
   replug helper; no orphan `boot-engine.sh`/`tail` remains.
 - `pipeline/lib.sh`, `lib/usb.sh`: USB wait polling 0.2 s instead of 1 s.
 - `scripts/core/preflight-ipad-boot.sh` and `lib/image.sh`: default image and
   manifest paths point inside this repo; SHA check accepts the pre-move path
   in `SHA256SUMS-v3`.
+- DFU prompts now use Orchard's Home button steps: hold Home+Power together
+  ~10 s, let go of Power, keep holding Home ~10 s, let go when `05ac:1227`
+  appears.
 
 ## Live state (check again before you touch anything)
 
@@ -80,17 +102,17 @@ grep -E '^(STAGE|STATUS|NOTE|UPDATED)=' state/pipeline-state.env
 journalctl -k --since '-15 min' | grep -E 'usb [0-9]-[0-9.]+|PWND'
 ```
 
-Facts from 2026-12-16:
+Facts from 2026-12-18 03:27:
 
-- No pipeline, installer, or Orchard process runs. Lock is FREE.
-- Checkpoint: `20-boot` `failed` (`interrupted`, run `20261207-031711`). The old checkpoint still names the pre-rename image path `../build/...`, which no longer exists. The fixed default is now `build/` inside this repo. Start the next try with `--new-run --mode disk` so the image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`.
+- No pipeline, installer, Orchard, or boot-engine process runs. Lock is FREE.
+- Checkpoint: `20-boot` `failed` (`note=exit 1`, run `20261218-031728`). Image resolves to `build/arch-distro/out/ipad-work-arch-disk-v3.img`. Start the next try with `--new-run --mode disk`.
 - Gates still set: `BOOT_OK WIPE_OK POWEROFF_OK DFU2_OK`. Internal storage is wiped. There is no OS on the iPad.
-- The iPad was last seen in Recovery `05ac:1281` after the 02:41 try. Power it off and enter a cold DFU before the next try.
-- Host: NixOS, kernel 7.3.7, `drivers_autoprobe=1`, `usbmuxd` stopped by the pipeline (cleanup restores it).
+- Latest run `20261218-031728` failed at 03:20:36 before `SPRAY`/`PATCH`; the broken `1227` device disappeared after gaster timed out. `lsusb -d 05ac:` is empty now. Power the iPad off and enter a cold DFU before the next try.
+- Host: NixOS, kernel 7.3.9, `drivers_autoprobe=1`, `usbmuxd` stopped by the pipeline (cleanup restores it). Host has been up since 2026-12-17 16:37; previous successful boot was on kernel 7.3.7.
 
 ## Where it used to stop
 
-Every try reached gaster PATCH, then failed to reach `PWND:[gaster]`. After the exploit the iPad answers its device descriptor but times out on config reads (`-71`, `-110`, `-90`). Then the hub gives up.
+Most earlier tries reached gaster PATCH, then failed to reach `PWND:[gaster]`. After the exploit the iPad answers its device descriptor but times out on config reads (`-71`, `-110`, `-90`). Then the hub gives up. The 03:18 hands-off run is the exception: it never reached `SPRAY`/`PATCH` and failed at the same re-enumeration step right after `SETUP`.
 
 Old tries (kept short; full notes are in `docs/history/`):
 
@@ -124,44 +146,50 @@ sudo mkdir -p /run/udev/rules.d      # the dir is missing after a reboot
 
 The repo copy `scripts/core/orchard-rule.users` matches the **0.3.15** rule both routes use. Doctor accepts the rule either way.
 
-## Replug timing (printed by the CLI)
+## PATCH and replug (strict Orchard sequence)
 
-The boot `orchard-disklog` is built from tools tag `v0.3.16` with four changes: `--log`, the run log in `launch --disk`, the `/run` udev path, and a replug plan printed at each post-exploit drop:
+Orchard's worker on A7 prints `Unplug and replug the device now (at least 2 times)`
+from upstream gaster, but Orchard's own Linux path handles the replug:
 
-```
-replug timing: at 'Unplug and replug the device now' -> [0s] unplug, [1s] plug back in
-replug timing: [6s] unplug again, [7s] plug back in, [10s] done; then let the device return
-replug timing: after PWND or an iBSS/m1n1 upload starts, stay connected; USB drops are normal
-replug timing: no PWND after the reset window; stop, power off 10-15 s, enter a cold DFU, then retry
-```
+1. gaster calls `libusb_reset_device` at the end of PATCH and loops waiting for
+   the `05ac:1227` handle.
+2. Orchard's `replug::Watcher::start_gaster` reads gaster's log. When gaster is
+   waiting and the device is gone for 10 s, it toggles the writable xHCI port
+   `disable` control off for 0.5 s and on again, up to 3 times, waiting 5 s
+   between resets.
+3. Once the boot ROM returns as `05ac:1227` with `PWND:[gaster]`, gaster prints
+   `Now you can boot untrusted images.` and Orchard sends iBSS.
 
-This is the plan the good runs followed. The watcher prints the same countdown. It starts only at the tool's `Unplug and replug the device now` line. It stops with a cold-DFU note if the device is still gone after `[10s]`.
+The script defaults to `PATCH_TIMING=auto` to match this exactly:
 
-Hold the cable when `PATCH REACHED` shows. Act only on the `▶ ACTION` line:
+| Orchard log line | Script behavior |
+| --- | --- |
+| `Stage: PATCH` | STEP; INFO: keep hands off the cable |
+| `Unplug and replug the device now` | INFO: Orchard resets the device itself, do NOT unplug |
+| `USB now: no Apple device` | one INFO: keep hands off; Orchard resets the port after ~10 s |
+| `USB port reset: the device dropped ...` | INFO: 10 s wait before the port reset |
+| `USB port reset 1/2/3` | INFO: Orchard is resetting the port; keep hands off |
+| `Now you can boot untrusted images.` | OK: pwned DFU reached |
+| `gave up` / `tool time limit is up` | FAIL + cold-DFU ACTION |
 
-| Step | Action | Why |
-| --- | --- | --- |
-| before | hold the cable, do not unplug | pulling on `Stage: PATCH` alone restarted gaster once |
-| `[0s]` | unplug | first cycle |
-| `[1s]` | plug back in | close the first cycle |
-| `[6s]` | unplug again | second cycle, the one that gave PWND at 15:26 and 20:21 |
-| `[7s]` | plug back in | leave it connected |
-| `[10s]` | hands off, wait for PWND | gaster has up to 120 s |
+`PATCH_TIMING="0 1 6 7"` remains as an opt-in manual countdown for controlled
+experiments only. It runs in a background helper so log reading is not blocked,
+and state lines are suppressed while the countdown is active.
 
-`PATCH_TIMING` shifts the offsets (default `0 1 6 7`). `PATCH_START_DELAY` adds lead time. If the device is still gone after the countdown, the watcher waits `PATCH_POST_WAIT` (150 s) for gaster or Orchard's own retry. It only fails on the tool's failure lines.
-
-Note on the abort tries: `ORCHARD_GASTER_ABORT_MAX=2` and `=1` made `SETUP` send data (`0 to 2048 bytes went out`), but the iPad then left USB before `SPRAY` (`Waiting for the USB handle` with no device). The source comment says why: a non-zero abort wait lets transfers finish whole, and the device leaves DFU within seconds. Keep the default `0`.
+Note on the abort tries: `ORCHARD_GASTER_ABORT_MAX=2` and `=1` made `SETUP` send data (`0 to 2048 bytes went out`), but the iPad then left USB before `SPRAY` (`Waiting for the USB handle` with no device). The source comment says why: a non-zero abort wait lets transfers finish whole, and the device leaves DFU within seconds. Keep the default `0`. The default run `20261218-031728` showed the same pre-`SPRAY` `Waiting for the USB handle` failure with abort range `0 to 0 ms` and a SETUP range of `0 to 2048 bytes`; it is a SETUP race miss, not a reason to change the frozen abort setting.
 
 ## Hardware try
 
 Needs: host rebooted (or at least no USB errors pending), one `05ac:1227` present, node writable, no `1281`/`1014`, battery charged, no lock, `doctor` ready.
 
-Ask the operator to power off fully and enter DFU from off:
+Ask the operator to power off fully and enter DFU from off with Orchard's Home
+button steps:
 
-1. Hold Power 10–15 s.
-2. Hold Power 3 s, keep it and press Home 10 s.
-3. Release Power, keep Home 5 s.
-4. Screen stays black.
+1. Hold Power 10–15 s until the screen stays black.
+2. Connect the USB data cable.
+3. Hold Home and Power together ~10 s.
+4. Let go of Power, keep holding Home ~10 s.
+5. Let go when the host reports `05ac:1227` in DFU mode (`IBFL:1C`).
 
 Then run the boot chain once:
 
@@ -171,18 +199,20 @@ Then run the boot chain once:
 
 `--new-run` starts at `00-preflight` (read-only); do not add `--from 10-dfu` to a `--new-run` command. If the iPad is already in DFU, stage 10 detects it and continues without another prompt.
 
-Run it in tmux. Stage 10 needs sudo. At PATCH, act only on the `▶ ACTION` line:
+Run it in tmux. Stage 10 needs sudo. At PATCH, **keep hands off the cable** and
+follow the Orchard log messages/ACTIONs:
 
-| ACTION says | Do |
+| Message | Do |
 | --- | --- |
-| `PATCH reached` / `device self-recovered` / `back in DFU` | nothing, keep the cable |
-| `device is absent after 1 s` | unplug and replug **once** |
-| `pwned DFU reached` / `iBSS upload started` | nothing, drops are normal |
-| failure / recovery prompt | Ctrl-C, **never Enter**, power off, cold DFU |
+| `Stage: PATCH` / `device dropped after PATCH` | keep hands off; Orchard resets USB and the port itself |
+| `Orchard sequence: waiting 10 s...` / `Orchard is resetting the USB port` | still hands off |
+| `pwned DFU reached` / `Now you can boot untrusted images.` / iBSS | stay connected; drops are normal |
+| `gaster/Orchard did not reach PWND` / recovery prompt | Ctrl-C, **never Enter**, power off, cold DFU |
 
 Good signs: `PWND:[gaster]`, `Now you can boot untrusted images`, iBSS and m1n1 upload, `05ac:1014`, then SSH in `30-guest-verify`.
 
-If PWND does not come: stop, keep the logs, change exactly one thing. Cable first, battery and charge second.
+If PWND does not come: stop, keep the logs, cold DFU and do not change the
+cable by hand at PATCH.
 
 ## Install Omarchy (after a good boot, approval needed)
 

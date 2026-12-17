@@ -14,13 +14,13 @@ Three layers, cheapest first: offline tests on the host, guest tests in QEMU or 
 ```sh
 bash -n pipeline/run.sh pipeline/lib.sh pipeline/stages/*.sh \
   pipeline/engine/*.sh lib/*.sh debug/*.sh scripts/*.sh tests/*.sh
-./tests/run-all.sh --quick     # syntax + 151-test offline suite + install preflight
+./tests/run-all.sh --quick     # syntax + 157-test offline suite + install preflight
 ./tests/run-all.sh             # also hashes the 2.8 GB IPSW
 ./debug/image.sh --hash        # image size + SHA-256
 ./debug/state.sh               # checkpoint, gates, lock
 ```
 
-Expected: `PASS` with warnings only, 144 offline tests pass, image hash matches `SHA256SUMS-v3`, lock is free when idle.
+Expected: `PASS` with warnings only, 157 offline tests pass, image hash matches `SHA256SUMS-v3`, lock is free when idle.
 
 ## 2. Guest and image tests
 
