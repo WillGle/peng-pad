@@ -4,7 +4,7 @@ One page for the path from an off iPad to a running Linux. Two variants share th
 
 ## 0. Before you start
 
-- Host is NixOS. `./scripts/orchard-stable.sh doctor` shows `USB access: ready` and `usbmuxd: ready`. After a reboot, run `sudo mkdir -p /run/udev/rules.d` first, then `./scripts/orchard-stable.sh setup usb`.
+- Host is NixOS. `./scripts/core/orchard-stable.sh doctor` shows `USB access: ready` and `usbmuxd: ready`. After a reboot, run `sudo mkdir -p /run/udev/rules.d` first, then `./scripts/core/orchard-stable.sh setup usb`.
 - No pipeline or Orchard process runs. `./pipeline/run.sh --list` shows `lock: FREE`.
 - iPad is `peng-pad`. It has no iPadOS.
 - Boot route uses the frozen setup. Do not change it: `orchard-disklog` SHA `beb8d7a1…d939`, `ORCHARD_GASTER_ABORT_MAX` unset, no `ORCHARD_PORT_RESET_SECONDS`, no `PATCH_TIMING=auto`.
@@ -27,12 +27,14 @@ Check from the repo:
 
 If it shows `1281` (Recovery), the iPad is not off. Power off and redo the steps from a cold state. A `1281` device cannot start checkm8.
 
-`DFU is enumerated but unconfigured (no bConfigurationValue)` means the DFU session is broken. gaster fails it with `-110` reads. checkra1n waits forever. Power off 10–15 s and enter DFU again. While an installer runs, `scripts/usb-dfu-configure.py` keeps configuration 1 selected on every `1227` that appears, so checkra1n and its Pongo upload can open the device.
+`DFU is enumerated but unconfigured (no bConfigurationValue)` means the DFU session is broken. gaster fails it with `-110` reads. checkra1n waits forever. Power off 10–15 s and enter DFU again. While an installer runs, `scripts/core/usb-dfu-configure.py` keeps configuration 1 selected on every `1227` that appears, so checkra1n and its Pongo upload can open the device.
 
 ## 2. DFU to PWND (the exploit)
 
 ```sh
-./pipeline/run.sh --from 10-dfu                  # host-backed boot
+./pipeline/run.sh --from 10-dfu                  # host-backed boot (resume)
+# or after a stale/failed checkpoint / to use the verified image fresh:
+./pipeline/run.sh --new-run --mode disk
 # or
 ALLOW_INTERNAL=1 ./pipeline/run.sh install       # internal install
 ```

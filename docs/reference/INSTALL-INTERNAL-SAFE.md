@@ -28,7 +28,7 @@ Install will not start without `BOOT_OK=1` and `MODE=disk` in the checkpoint. It
 
 1. The iPad holds nothing you need. `backups/` has the old tablet config and package list. `/home/tablet` is gone.
 2. The boot chain works: a host-backed boot reached SSH and `systemctl --failed` was clean.
-3. Apple still signs 12.5.8/16H88 and the IPSW hash matches (`scripts/preflight-install.sh` checks this).
+3. Apple still signs 12.5.8/16H88 and the IPSW hash matches (`scripts/core/preflight-install.sh` checks this).
 4. Battery is charged. The host sees exactly one DFU device. No lock is held.
 
 Then, with explicit user approval:

@@ -22,7 +22,7 @@ If that prints nothing, the restore will fail. This device cannot go back to iPa
 ## Run it
 
 ```sh
-./scripts/idevicerestore-reset.sh
+./scripts/recovery/idevicerestore-reset.sh
 ```
 
 The script:

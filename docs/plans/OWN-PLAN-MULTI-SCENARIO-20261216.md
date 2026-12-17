@@ -33,10 +33,10 @@ bash -n pipeline/run.sh pipeline/lib.sh pipeline/stages/*.sh pipeline/engine/*.s
 Pass: syntax ok, `PASS WARN-only`, image hash matches `SHA256SUMS-v3`, lock FREE.
 
 ### S1 — Disk boot baseline (frozen, first hardware test)
-Pre: rebooted host, `sudo mkdir -p /run/udev/rules.d; ./scripts/orchard-stable.sh setup usb; doctor=ready`, wall power ≥40%, one `1227` writable, no `1281/1014`, tmux, `sudo -v`.
+Pre: rebooted host, `sudo mkdir -p /run/udev/rules.d; ./scripts/core/orchard-stable.sh setup usb; doctor=ready`, wall power ≥40%, one `1227` writable, no `1281/1014`, tmux, `sudo -v`.
 ```sh
 ./pipeline/run.sh --cleanup
-./pipeline/run.sh --new-run --mode disk --from 10-dfu  # fixes stale image path
+./pipeline/run.sh --new-run --mode disk  # fixes stale image path
 # 20-boot: profile baseline, countdown 0/1/6/7
 ```
 Evidence: `PWND:[gaster]` in `journalctl -k`, `Now you can boot untrusted images`, `Sending patched iBSS/iBEC`, `Starting m1n1`, `1014`, `30-guest-verify` SSH `tablet@172.16.42.1`, root `/dev/nbd0p2`, `systemctl --failed=0`, `BOOT_OK=1`. Repeat 3x cold for reliability.
@@ -45,7 +45,7 @@ Evidence: `PWND:[gaster]` in `journalctl -k`, `Now you can boot untrusted images
 Same as S1 but `--profile minimal` (autoprobe=0, MFI block). Expected: failed on 7.3.6 before. Tests MFI hypothesis only.
 
 ### S3 — Reference boot (installed system, after S1+S4)
-`./pipeline/run.sh --new-run --mode reference --from 10-dfu` then `launch --ibss`. No image/NBD. For post-install boot.
+`./pipeline/run.sh --new-run --mode reference` then `launch --ibss`. No image/NBD. For post-install boot.
 
 ### S4 — Internal install Omarchy A 0.4.10 (destructive, needs S1 BOOT_OK)
 ```sh
@@ -66,7 +66,7 @@ S1 with `IMAGE=build/arch-distro/out/ipad-work-arch-disk-v3.img` (default after 
 
 ### S8 — Rollback to iPadOS (recovery, not own)
 ```sh
-./scripts/idevicerestore-reset.sh  # needs 1281 preferred, usbmuxd RUNNING, ERASE, 10-20min
+./scripts/recovery/idevicerestore-reset.sh  # needs 1281 preferred, usbmuxd RUNNING, ERASE, 10-20min
 curl -s https://api.ipsw.me/v4/device/iPad4,1?type=ipsw | grep signed
 ```
 Pass: `Restore Finished/DONE`, `ideviceinfo` `iPad4,1 12.5.8`. Then cold DFU again for Linux. Only if Apple still signs.

@@ -42,10 +42,10 @@ bash -n pipeline/run.sh pipeline/lib.sh pipeline/stages/*.sh pipeline/engine/*.s
 Pass: syntax ok, `PASS WARN-only`, hash khớp `SHA256SUMS-v3`, lock FREE.
 
 ### S1 — Disk boot baseline frozen (test HW đầu tiên)
-Pre: reboot nếu uptime dài, `sudo mkdir -p /run/udev/rules.d; ./scripts/orchard-stable.sh setup usb; doctor=ready`, pin ≥40% sạc tường, 1x `1227` writable, không `1281/1014`, tmux, `sudo -v`.
+Pre: reboot nếu uptime dài, `sudo mkdir -p /run/udev/rules.d; ./scripts/core/orchard-stable.sh setup usb; doctor=ready`, pin ≥40% sạc tường, 1x `1227` writable, không `1281/1014`, tmux, `sudo -v`.
 ```sh
 ./pipeline/run.sh --cleanup
-./pipeline/run.sh --new-run --mode disk --from 10-dfu
+./pipeline/run.sh --new-run --mode disk  # starts at 00-preflight; fixes stale image path
 ```
 Bằng chứng: `PWND:[gaster]` (`journalctl -k`), `Now you can boot untrusted images`, `Sending patched iBSS/iBEC`, `Starting m1n1`, `1014`, `30-guest-verify` SSH `tablet@172.16.42.1`, root `/dev/nbd0p2`, `systemctl --failed=0`, `BOOT_OK=1`. Lặp 3x lạnh.
 
@@ -53,7 +53,7 @@ Bằng chứng: `PWND:[gaster]` (`journalctl -k`), `Now you can boot untrusted i
 Như S1 nhưng `--profile minimal` (autoprobe=0, MFI block). Trước đây fail 7.3.6. Chỉ test giả thuyết MFI.
 
 ### S3 — Reference (hệ đã cài)
-`./pipeline/run.sh --new-run --mode reference --from 10-dfu` rồi `launch --ibss`. Không image/NBD.
+`./pipeline/run.sh --new-run --mode reference` rồi `launch --ibss`. Không image/NBD.
 
 ### S4 — Install Omarchy A 0.4.10 (xóa hết, cần S1 BOOT_OK)
 ```sh
@@ -74,7 +74,7 @@ S1 với `IMAGE=build/arch-distro/out/ipad-work-arch-disk-v3.img` (default sau `
 
 ### S8 — Rollback iPadOS
 ```sh
-./scripts/idevicerestore-reset.sh  # cần 1281, usbmuxd RUNNING, ERASE, 10-20p
+./scripts/recovery/idevicerestore-reset.sh  # cần 1281, usbmuxd RUNNING, ERASE, 10-20p
 curl -s https://api.ipsw.me/v4/device/iPad4,1?type=ipsw | grep signed
 ```
 `Restore Finished/DONE`, `ideviceinfo` `iPad4,1 12.5.8`. Rồi cold DFU lại.

@@ -22,11 +22,11 @@ QEMU check trước khi ra máy thật: multi-user, SSH fake-link, `systemctl --
 
 Vì Arch chưa có `index.toml` như Omarchy, dùng đường thay-root (không cần build index):
 
-1. Cold DFU từ tắt máy, `./pipeline/run.sh --new-run --mode disk --from 10-dfu` → `PWND → 1014 → SSH` (S1). Countdown `0/1/6/7`.
+1. Cold DFU từ tắt máy, `./pipeline/run.sh --new-run --mode disk` → `PWND → 1014 → SSH` (S1). Countdown `0/1/6/7`.
 2. Boot RAM payload để mổ NAND an toàn:
 ```sh
-./scripts/orchard-stable.sh run hardware-check --device j71 --ibss --wait 300 --busy-cpu --log logs/ram-recovery.log
-./scripts/orchard-stable.sh exec --host 172.16.42.1 --ram -- uname -a
+./scripts/core/orchard-stable.sh run hardware-check --device j71 --ibss --wait 300 --busy-cpu --log logs/ram-recovery.log
+./scripts/core/orchard-stable.sh exec --host 172.16.42.1 --ram -- uname -a
 ```
 3. Thay root (giữ kernel/DTB/m1n1/firmware của Orchard):
 ```sh

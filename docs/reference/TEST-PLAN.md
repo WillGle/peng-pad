@@ -14,7 +14,7 @@ Three layers, cheapest first: offline tests on the host, guest tests in QEMU or 
 ```sh
 bash -n pipeline/run.sh pipeline/lib.sh pipeline/stages/*.sh \
   pipeline/engine/*.sh lib/*.sh debug/*.sh scripts/*.sh tests/*.sh
-./tests/run-all.sh --quick     # syntax + 144-test offline suite + install preflight
+./tests/run-all.sh --quick     # syntax + 151-test offline suite + install preflight
 ./tests/run-all.sh             # also hashes the 2.8 GB IPSW
 ./debug/image.sh --hash        # image size + SHA-256
 ./debug/state.sh               # checkpoint, gates, lock
@@ -25,7 +25,7 @@ Expected: `PASS` with warnings only, 144 offline tests pass, image hash matches 
 ## 2. Guest and image tests
 
 - **QEMU:** boot the Arch image as a disk. Confirm multi-user, zram, SSH over a fake link, desktop start, and no failed units.
-- **RAM payload:** `./scripts/orchard-stable.sh run hardware-check --device j71 --ibss --wait 300 --busy-cpu` puts a payload in RAM without writing NAND. Use it to look at `/dev/asp0n1`, mount partitions read-only, or check kernel drivers.
+- **RAM payload:** `./scripts/core/orchard-stable.sh run hardware-check --device j71 --ibss --wait 300 --busy-cpu` puts a payload in RAM without writing NAND. Use it to look at `/dev/asp0n1`, mount partitions read-only, or check kernel drivers.
 - **Warm restart:** `orchard-warm-restart` from a RAM payload returns to the installed system without DFU.
 
 ## 3. Boot chain (hardware)

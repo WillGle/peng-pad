@@ -26,7 +26,7 @@ Keep this exact setup for the boot route:
 1. `orchard-disklog` 0.3.15 build, SHA-256 `beb8d7a1c4f3f9d67d89fdbf46b8fd583627db41d5c4f82bcab89ae91e73d939`.
 2. The install route uses the same binary. `ibss-install-pty.sh` sets `ORCHARD_PATCHED=$HOME/.local/bin/orchard-disklog` when it is not set. The 20:30 install failed with `orchard-patched` 0.3.20 (SETUP won in 1 try, no PWND). The 20:21 boot used 0.3.15.
 3. `ORCHARD_GASTER_ABORT_MAX` unset (default 0).
-4. Port reset stays at Orchard's default (10 s, up to 3 tries). Udev triggers are narrowed to `idVendor=05ac` so a profile apply does not re-list the mouse, keyboard, or camera. No `PATCH_TIMING=auto`.
+4. Port reset stays at Orchard's default (10 s, up to 3 tries). The boot profile keeps the full `udevadm trigger --subsystem-match=usb` used by the 20:21 run; it is not narrowed to one vendor. No `PATCH_TIMING=auto`.
 5. Manual countdown: `[0s]` unplug, `[1s]` plug, `[6s]` unplug, `[7s]` plug. Then hands off.
 6. The run used USB path `1-2`. The port was not the cause.
 
@@ -41,10 +41,31 @@ The gaster route kept reaching PATCH and then failing to reach PWND.
 - The install route can use `ORCHARD_BOOT_ROUTE=checkra1n` instead (checkra1n → PongoOS → m1n1). A7 has no palera1n route.
 - A cold DFU showed up as `05ac:1227` with an empty `bConfigurationValue` and no driver. checkra1n cannot open that state. It waits 120 s per try and never reaches the exploit. `./debug/dfu.sh` now flags this and asks for a power cycle.
 - Selecting config 1 through usbfs made checkra1n start at once (checkm8 worked, `Booting PongoOS…`), but the download-mode device came back unconfigured too. Pongo upload was refused. The iPad came back as Recovery `1281`. Orchard reported `Pongo did not appear on USB`.
-- `scripts/usb-dfu-configure.py` now sets config 1 on every `1227` while an installer runs. It stops on exit.
+- `scripts/core/usb-dfu-configure.py` now sets config 1 on every `1227` while an installer runs. It stops on exit.
 - checkra1n 0.1337.3 with its own Pongo was also tried. Same result: `Checkmate!`, then Recovery `1281` instead of Pongo `4141`. **The checkra1n route is closed.** checkm8 works on this A7. The Pongo handover does not.
 - The 02:41 ibss try (cold DFU, set up, countdown followed) reached `SETUP won after 77 tries, 0 bytes`, `SPRAY`, `PATCH`. At the second unplug the iPad came back as Recovery `1281` and stayed there through three port resets. The port reset itself was fine. The BootROM had already started iBoot, so no PWND state was left.
 - Host had been up since 19:15 (7+ hours, dozens of port resets). The next untried variable is a host reboot for fresh USB state.
+
+## Script state after the 2026-12-18 attempts
+
+Two attempts (02:09 and 02:19) reached gaster `PATCH` and then went to Recovery `1281`
+without `PWND:[gaster]`; the logs are `logs/pipeline/20261218-020941/` and
+`logs/pipeline/20261218-021949/`.
+
+Script fixes after comparing with the 20:21 commit `665ad8b`:
+- `lib/patch.sh`: countdown and post-PATCH watch run in a detached helper with
+  absolute millisecond deadlines; the log reader no longer sleeps, so ACTION
+  lines do not drift and PWND/failure lines are handled immediately.
+- `pipeline/stages/20-boot.sh`: `Press Enter when ready` now comes **before**
+  applying the USB profile; profile + launch happen back-to-back.
+- `pipeline/lib.sh` and `pipeline/engine/boot-engine.sh`: restored the full
+  `udevadm trigger --subsystem-match=usb` that the 20:21 run used.
+- `pipeline/engine/boot-engine.sh`: cleanup kills the watcher process tree and
+  replug helper; no orphan `boot-engine.sh`/`tail` remains.
+- `pipeline/lib.sh`, `lib/usb.sh`: USB wait polling 0.2 s instead of 1 s.
+- `scripts/core/preflight-ipad-boot.sh` and `lib/image.sh`: default image and
+  manifest paths point inside this repo; SHA check accepts the pre-move path
+  in `SHA256SUMS-v3`.
 
 ## Live state (check again before you touch anything)
 
@@ -96,12 +117,12 @@ The 15:26 win had `SETUP won after 4651 tries` with up to 1728 bytes out. Later 
 
 ```sh
 sudo mkdir -p /run/udev/rules.d      # the dir is missing after a reboot
-./scripts/orchard-stable.sh setup usb     # needs sudo, run in tmux
-./scripts/orchard-stable.sh doctor        # USB access + usbmuxd = ready
+./scripts/core/orchard-stable.sh setup usb     # needs sudo, run in tmux
+./scripts/core/orchard-stable.sh doctor        # USB access + usbmuxd = ready
 ./pipeline/run.sh --status                # checkpoint and gates intact
 ```
 
-The repo copy `scripts/orchard-rule.users` matches the **0.3.15** rule both routes use. Doctor accepts the rule either way.
+The repo copy `scripts/core/orchard-rule.users` matches the **0.3.15** rule both routes use. Doctor accepts the rule either way.
 
 ## Replug timing (printed by the CLI)
 
@@ -145,8 +166,10 @@ Ask the operator to power off fully and enter DFU from off:
 Then run the boot chain once:
 
 ```sh
-./pipeline/run.sh --new-run --mode disk --from 10-dfu
+./pipeline/run.sh --new-run --mode disk
 ```
+
+`--new-run` starts at `00-preflight` (read-only); do not add `--from 10-dfu` to a `--new-run` command. If the iPad is already in DFU, stage 10 detects it and continues without another prompt.
 
 Run it in tmux. Stage 10 needs sudo. At PATCH, act only on the `▶ ACTION` line:
 
@@ -186,7 +209,7 @@ The chain asks for a typed `ERASE`. It runs the installer once and does not retr
 
 ## Do not
 
-- Do not run stage scripts or `scripts/ibss-install-pty.sh` by hand.
+- Do not run stage scripts or `scripts/core/ibss-install-pty.sh` by hand.
 - Do not press Enter at an Orchard recovery prompt.
 - Do not retry without a cold DFU.
 - Do not write BootROM, iBSS, iBEC, m1n1, or Apple firmware.

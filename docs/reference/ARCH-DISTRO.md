@@ -31,7 +31,7 @@ The image is sparse on the host. The iPad boots it over USB/NBD from `orchard la
 
 ## Build and rebuild
 
-- `scripts/rebuild-arch-offline.sh <build-dir> <new-release-dir>` rebuilds a release from the pinned `root-v3.ext4`, template image, and package list. It checks the pinned hashes first and refuses to overwrite output.
+- `scripts/image/rebuild-arch-offline.sh <build-dir> <new-release-dir>` rebuilds a release from the pinned `root-v3.ext4`, template image, and package list. It checks the pinned hashes first and refuses to overwrite output.
 - The script adds the USB network unit, the serial udev rule, and the serial getty drop-in with `debugfs`. It reads each edit back to confirm.
 - A release ships `manifest.json` with source hashes, partition offsets, package count, and audit flags (`e2csk_clean`, `p1_byte_identical`, `p2_matches_root_ext4`, `hardware_validated`).
 
