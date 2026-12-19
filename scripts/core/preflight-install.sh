@@ -255,7 +255,8 @@ Safe install path (two DFU stages; see docs/reference/INSTALL-INTERNAL-SAFE.md):
        ALLOW_INTERNAL=1 ./pipeline/run.sh install
      The pipeline stops usbmuxd, applies the USB profile and runs the
      installer once; it never auto-retries.
-Do not use scripts/legacy/install-full-reset.sh until its unverified RAM-payload
+Do not use the archived legacy full-reset helper
+(archive/scripts/legacy/install-full-reset.sh) until its unverified RAM-payload
 step is fixed and tested. Do not run scripts/core/ibss-install-pty.sh by hand
 while the pipeline chain exists.
 EOF

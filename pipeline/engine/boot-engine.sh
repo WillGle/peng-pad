@@ -164,11 +164,12 @@ host_prepare() {
   for bad in /run/udev/rules.d/71-orchard-unbind-mfi.rules /etc/udev/rules.d/71-orchard-unbind-mfi.rules; do
     [ -e "$bad" ] && die "rule 71 is present and breaks checkra1n: $bad"
   done
-  if [ ! -f "$rule" ]; then
+  if [ ! -f "$rule" ] || ! cmp -s "$ROOT/scripts/core/orchard-rule.users" "$rule"; then
     need_root
     "${SUDO[@]}" install -D -m 0644 "$ROOT/scripts/core/orchard-rule.users" "$rule" ||
       die "could not install rule 70"
     "${SUDO[@]}" udevadm control --reload-rules 2>/dev/null || true
+    "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
   fi
   if systemctl is-active --quiet usbmuxd.service 2>/dev/null; then
     need_root
@@ -266,33 +267,60 @@ start_mfi_watch() {
 }
 
 start_watchdog() {
-  local port_disable=""
-  port_disable=$(readlink -f "$DFU_DIR/port" 2>/dev/null || true)
-  [ -n "$port_disable" ] && port_disable="$port_disable/disable"
+  local interval=${BOOT_WATCHDOG_INTERVAL:-0.5}
   : >"$WATCH_LOG"
   : >"$KERNEL_LOG"
   (
     cpu_pin_self
+    trap 'printf "%s WATCHDOG stop\n" "$(date +%H:%M:%S.%3N)" >>"$WATCH_LOG"; exit 0' TERM INT
+    local ts line sig prev="" last_beat=0 found d q
+    printf '%s WATCHDOG start host_kernel=%s uptime=%s old_scheme_first=%s use_both_schemes=%s\n' \
+      "$(date +%H:%M:%S.%3N)" "$(uname -r)" "$(cat /proc/uptime 2>/dev/null | awk '{print $1}')" \
+      "$(cat /sys/module/usbcore/parameters/old_scheme_first 2>/dev/null || echo '?')" \
+      "$(cat /sys/module/usbcore/parameters/use_both_schemes 2>/dev/null || echo '?')" >>"$WATCH_LOG"
+    if [ -r /run/udev/rules.d/70-orchard-installer.rules ]; then
+      printf '%s WATCHDOG rule70 present old_scheme_rule=%s\n' "$(date +%H:%M:%S.%3N)" \
+        "$(grep -q 'port/quirks' /run/udev/rules.d/70-orchard-installer.rules && echo yes || echo no)" >>"$WATCH_LOG"
+    else
+      printf '%s WATCHDOG rule70 missing\n' "$(date +%H:%M:%S.%3N)" >>"$WATCH_LOG"
+    fi
+    for q in /sys/bus/usb/devices/usb*/[0-9]*-0:1.0/usb*-port*/quirks; do
+      [ -r "$q" ] || continue
+      printf '%s WATCHDOG port %s quirks=%s\n' "$(date +%H:%M:%S.%3N)" "$(basename "$(dirname "$q")")" "$(cat "$q" 2>/dev/null)" >>"$WATCH_LOG"
+    done
+    if command -v journalctl >/dev/null 2>&1; then
+      journalctl -k -n 100 --no-pager 2>/dev/null |
+        grep -E 'usb [0-9]+-[0-9]+|apple-mfi|usbfs|PWND' | tail -30 |
+        sed "s/^/$(date +%H:%M:%S.%3N) KERNEL-RECENT /" >>"$WATCH_LOG"
+    fi
     while :; do
-      local ts line found d mfi
       ts=$(date +%H:%M:%S.%3N)
-      line="$ts"
+      sig=""
       found=0
       for d in /sys/bus/usb/devices/*; do
         [ -r "$d/idVendor" ] || continue
         [ "$(cat "$d/idVendor" 2>/dev/null)" = "05ac" ] || continue
         found=1
-        line="$line dev=$(basename "$d") product=$(cat "$d/idProduct" 2>/dev/null) driver=$(readlink "$d/driver" 2>/dev/null || echo none)"
+        line="dev=$(basename "$d") product=$(cat "$d/idProduct" 2>/dev/null || echo '?') driver=$(readlink "$d/driver" 2>/dev/null | sed 's#.*/##' || echo none)"
+        q=$(readlink -f "$d/port" 2>/dev/null || true)
+        if [ -n "$q" ]; then
+          [ -r "$q/quirks" ] && line="$line port_quirks=$(cat "$q/quirks" 2>/dev/null || echo '?')"
+          [ -r "$q/disable" ] && line="$line port_disable=$(cat "$q/disable" 2>/dev/null || echo '?')"
+        fi
+        sig="$sig $line"
       done
-      [ "$found" -eq 1 ] || line="$line dev=none"
+      [ "$found" -eq 1 ] || sig=" dev=none"
+      local mfi ap
       mfi=$(lsmod 2>/dev/null | awk '$1 == "apple_mfi_fastcharge" { print "loaded"; exit }')
       [ -n "$mfi" ] || mfi=unloaded
-      line="$line mfi=$mfi autoprobe=$(cat "$AUTOPROBE" 2>/dev/null || echo '?')"
-      if [ -n "$port_disable" ] && [ -r "$port_disable" ]; then
-        line="$line port_disable=$(cat "$port_disable" 2>/dev/null || echo '?')"
+      ap=$(cat "$AUTOPROBE" 2>/dev/null || echo '?')
+      sig="$sig mfi=$mfi autoprobe=$ap"
+      if [ "$sig" != "$prev" ] || [ $((SECONDS - last_beat)) -ge 5 ]; then
+        printf '%s %s\n' "$ts" "$sig" >>"$WATCH_LOG"
+        prev=$sig
+        last_beat=$SECONDS
       fi
-      printf '%s\n' "$line" >>"$WATCH_LOG"
-      sleep 0.1
+      sleep "$interval"
     done
   ) &
   WATCH_PID=$!
@@ -316,7 +344,7 @@ apply_profile() {
     "${SUDO[@]}" udevadm control --reload 2>/dev/null || true
     "${SUDO[@]}" udevadm trigger --subsystem-match=usb 2>/dev/null || true
     sleep 1
-    log "baseline: one rmmod + udev reload/trigger + sleep 1; no watcher/watchdog/tail"
+    log "baseline: one rmmod + udev reload/trigger + sleep 1; MFI watcher off, USB log watchdog separate"
   else
     # Comparison profile: autoprobe=0 + MFI block. It failed on 7.3.6 at
     # 18:22; keep it selectable, but it is not the default.
@@ -369,6 +397,23 @@ done
 
 DFU_NODE=$(usb_node_for "$DFU_DIR")
 log "DFU: $DFU_DIR serial=$(cat "$DFU_DIR/serial" 2>/dev/null || echo unknown) node=$DFU_NODE"
+log_old_scheme() {
+  local q value
+  q=$(readlink -f "$DFU_DIR/port" 2>/dev/null || true)
+  q="$q/quirks"
+  value=$(cat "$q" 2>/dev/null || true)
+  case "$value" in
+    ''|*[!0-9a-fA-F]*) warn "USB port: quirks unreadable at $q" ;;
+    *)
+      if [ $((0x$value & 1)) -eq 1 ]; then
+        log "USB port: old enumeration scheme on ($(basename "$DFU_DIR") quirks=$value)"
+      else
+        warn "USB port: old enumeration scheme OFF ($(basename "$DFU_DIR") quirks=$value)"
+      fi
+      ;;
+  esac
+}
+log_old_scheme
 
 if [ ! -w "$DFU_NODE" ]; then
   need_root
@@ -422,6 +467,7 @@ else
 fi
 
 sleep 0.3
+log_old_scheme
 if mfi_bound "$DFU_DIR"; then
   if [ "$PROFILE" = baseline ]; then
     warn "MFI is bound again in baseline profile; continuing to match the proven run"
@@ -506,8 +552,12 @@ stdout_filter() {
 if [ "$PROFILE" = minimal ]; then
   start_mfi_watch
   log "MFI watcher active for ${MFI_WATCH_SECONDS}s"
+fi
+if [ "${BOOT_WATCHDOG:-1}" != "0" ]; then
   start_watchdog
-  log "watchdog: $WATCH_LOG + $KERNEL_LOG"
+  log "USB/kernel watchdog active: $WATCH_LOG + $KERNEL_LOG"
+else
+  log "USB/kernel watchdog disabled (BOOT_WATCHDOG=0)"
 fi
 # The old proven flow always tailed the Orchard run log so PATCH/replug was
 # visible. Keep only that lightweight watcher for baseline.

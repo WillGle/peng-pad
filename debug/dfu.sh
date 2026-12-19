@@ -39,6 +39,24 @@ else
   debug_info "DFU configured: bConfigurationValue=$cfg"
 fi
 
+q=$(readlink -f "$d/port" 2>/dev/null || true)
+q="$q/quirks"
+if [ -r "$q" ]; then
+  qv=$(cat "$q" 2>/dev/null || true)
+  case "$qv" in
+    ''|*[!0-9a-fA-F]*) debug_warn "USB port quirks unreadable: $q" ;;
+    *)
+      if [ $((0x$qv & 1)) -eq 1 ]; then
+        debug_ok "USB port old enumeration scheme ON (quirks=$qv)"
+      else
+        debug_warn "USB port old enumeration scheme OFF (quirks=$qv); stage 10/20 or ./scripts/core/setup-udev.sh should set it"
+      fi
+      ;;
+  esac
+else
+  debug_warn "USB port quirks not readable: $q"
+fi
+
 if host_mfi_bound "$d"; then
   debug_warn "apple_mfi_fastcharge is bound to $(basename "$d")"
   debug_info "baseline profile allows this until launch; minimal profile requires unbind"

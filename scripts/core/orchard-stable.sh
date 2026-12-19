@@ -23,21 +23,22 @@ export LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # the full 120 s gaster limit. A caller may still set
 # ORCHARD_PORT_RESET_SECONDS explicitly to override the default.
 
-# doctor/setup list host tools, including Podman, which only building uses.
-# This host builds nothing through Podman, so those two commands run a
-# 0.3.15 build with the Podman row removed: OrchardLinux/tools 2cc109f plus
-# patches/orchard-nopodman-0.3.15.patch (sha256 3b34dea1…). launch/install
-# keep the frozen orchard-disklog (beb8d7a1…) untouched.
-PODMANLESS=${ORCHARD_PODMANLESS:-$HOME/.local/bin/orchard-nopodman}
+# doctor/setup run the updated host CLI (orchard-patched, patched for /run).
+# launch/install keep the frozen orchard-disklog (beb8d7a1…) untouched;
+# ensure_patched never rewrites that frozen binary. The old 0.3.15
+# orchard-nopodman is kept on disk for rollback only.
+PODMANLESS=${ORCHARD_PODMANLESS:-$HOME/.local/bin/orchard-patched}
 case "${1:-}" in
   doctor|setup)
-    if [ -x "$PODMANLESS" ]; then
-      exec "$PODMANLESS" "$@"
-    fi
+    PATCHED=$PODMANLESS
     ;;
 esac
 
 ensure_patched() {
+  # Never overwrite the frozen disklog exploit binary.
+  case "$PATCHED" in
+    */orchard-disklog|*/orchard-disklog-*) return 0 ;;
+  esac
   [ -x "$ORIG" ] || { echo "orchard not found at $ORIG" >&2; exit 1; }
   if [ ! -x "$PATCHED" ] || [ "$ORIG" -nt "$PATCHED" ]; then
     python3 - "$ORIG" "$PATCHED" <<'PY'
@@ -45,18 +46,26 @@ import sys
 from pathlib import Path
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 data = src.read_bytes()
-old = b'/etc/udev/rules.d/70-orchard-installer.rules'
 new = b'/run/udev/rules.d/70-orchard-installer.rules'
-if data.count(old) == 0 and data.count(new) == 1:
-    # The source is already built with the /run path (orchard-disklog):
+pairs = [
+    (b'/etc/udev/rules.d/60-orchard-installer.rules', new),
+    (b'/etc/udev/rules.d/70-orchard-installer.rules', new),
+]
+changed = False
+for old, replacement in pairs:
+    if old in data:
+        data = data.replace(old, replacement)
+        changed = True
+if not changed:
+    # Already built with the /run path (orchard-disklog or previous patch):
     # keep it instead of failing on an unexpected string count.
-    if not dst.exists():
+    if data.count(new) < 1:
+        raise SystemExit('unexpected udev-rule string count in orchard binary')
+    if not dst.exists() or dst.read_bytes() != data:
         dst.write_bytes(data)
         dst.chmod(0o755)
     raise SystemExit(0)
-if data.count(old) != 1:
-    raise SystemExit('unexpected udev-rule string count in orchard binary')
-dst.write_bytes(data.replace(old, new))
+dst.write_bytes(data)
 dst.chmod(0o755)
 print(f'patched {src} -> {dst}', file=sys.stderr)
 PY

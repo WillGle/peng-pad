@@ -3,55 +3,55 @@
 ## Model
 
 - iPad Air 1, Wi-Fi only: `iPad4,1`, board `j71`.
-- SoC: Apple A7 (`CPID:0x8960`), 64-bit. Boot ROM has the checkm8 bug.
-- ECID: `000005B42BBEFF90` (this device; it shows in every DFU serial).
+- SoC: Apple A7 (`CPID:0x8960`), 64-bit. The BootROM has the checkm8 bug.
+- ECID: `000005B42BBEFF90`. It shows in every DFU serial.
 - RAM: 1 GB. Display: 1536×2048, plain framebuffer under Linux.
-- Storage: 32 GB class. On the device it is `/dev/asp0n1`.
-- No camera driver, no USB host, no hardware video decode, no usable GPU speed-up in mainline.
+- Storage: 32 GB class, `/dev/asp0n1` on the device.
+- Mainline limits: no camera driver, no USB host, no hardware video decode, no usable GPU speed-up.
 
-## USB identity
+## USB IDs
 
 | ID | Meaning |
 | --- | --- |
-| `05ac:1227` | DFU. The only state checkm8 can start from. |
-| `05ac:1281` | Recovery. Normal for a short time between iBSS/iBEC and m1n1. |
-| `05ac:12ab` | Restore or iOS setup. |
-| `05ac:1014` | Orchard Linux gadget (disk or installed system). |
+| `05ac:1227` | DFU. The only state where checkm8 can start. |
+| `05ac:1281` | Recovery. Normal briefly between iBSS/iBEC and m1n1. |
+| `05ac:12ab` | Restore or iOS setup. Should not appear on peng-pad. |
+| `05ac:1014` | Orchard Linux gadget. |
 
-The DFU serial holds the facts:
+DFU serial example:
 
 ```
 CPID:8960 CPRV:11 CPFM:03 SCEP:01 BDID:10 ECID:000005B42BBEFF90 IBFL:1C
 SRTG:[iBoot-1704.10]
 ```
 
-After a good pwn, the serial gains ` PWND:[gaster]`. That is the milestone. A DFU device without it is not exploited.
+After a successful exploit, the serial gains ` PWND:[gaster]`. A DFU device without it is not exploited.
 
-A `12ab` device can be in restore mode or in normal iOS setup. Check with `ideviceinfo` and usbmuxd, not the product ID alone. A `1281` that stays for minutes means the iPad is stuck in recovery. Power off and enter DFU from off.
+If `1281` stays for minutes, the iPad is stuck in Recovery. Power off and enter DFU from off. If `12ab` appears, check with `ideviceinfo` and usbmuxd.
 
 ## USB network
 
-- Host side: `172.16.42.2/30`, MTU 1500, `cdc_ncm`.
+- Host: `172.16.42.2/30`, MTU 1500, driver `cdc_ncm`.
 - Device: `172.16.42.1/30`.
-- SSH user is `tablet` (password in `secrets/password.txt`). Root comes from `sudo` on the device.
-- The host must not route normal traffic through this link. If NetworkManager takes it, set the profile to `ipv4.never-default yes`.
+- SSH user: `tablet` (password in `secrets/password.txt`). Use `sudo` on the device for root.
+- Do not route normal host traffic through this link. Set NetworkManager to `ipv4.never-default yes` if needed.
 
-## Storage layout after a full-disk install
+## Storage layout after full-disk install
 
 - `asp0n1p1`: 1 GiB FAT32 `/boot` (kernel, initramfs, device tree, `loader/entries`).
-- `asp0n1p2`: ext4 root (30.9 GB in the current Arch image).
-- The installer writes GPT. The BootROM area stays untouched.
+- `asp0n1p2`: ext4 root (about 30.9 GB in the Arch image).
+- The installer writes GPT. BootROM and Apple firmware areas are untouched.
 
-## Kernel
+## Kernel and host
 
-- Orchard kernel: `7.3.0-rc1-orchard-apple-4k` (the image tested at 15:28).
-- Host kernel in tests: `7.3.7`. The kernel version was ruled out as the pwn cause (see `docs/history/KERNEL-7.3.7-REGRESSION.md`).
+- Orchard kernel: `7.3.0-rc1-orchard-apple-4k`.
+- Host: NixOS on kernel 7.3.9. A7 boot reliability is being tested with the Orchard #934 old USB enumeration fix; see the handoff.
 
 ## Power
 
-- Charges from a wall charger. A laptop USB port gives about 500 mA fallback and may not keep up under load.
+- Use a wall charger. A laptop USB port may not keep up under load.
 - Battery temperature stayed around 34–38 °C in past stress tests.
 
 ## Rollback
 
-iPadOS 12.5.8 (16H88) was still signed on 2026-12-05. The IPSW is in `firmware/`. See [ROLLBACK-IPADOS.md](ROLLBACK-IPADOS.md).
+iPadOS 12.5.8 (16H88) was still signed on 2026-12-05. The IPSW is in `firmware/`. Check current signing before relying on it. See [ROLLBACK-IPADOS.md](ROLLBACK-IPADOS.md).

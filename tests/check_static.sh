@@ -36,10 +36,13 @@ for f in $(find "$ROOT"/scripts -maxdepth 2 -name '*.sh' -o -maxdepth 2 -name '*
     missing=1
   fi
 done
-[ "$missing" -eq 0 ] && ok "scripts/README.md lists every helper"
-grep -qF 'scripts/bin/orchard' "$ROOT/scripts/README.md" \
-  && ok "scripts/README.md mentions scripts/bin/orchard" \
-  || not_ok "scripts/README.md missing scripts/bin/orchard"
+[ "$missing" -eq 0 ] && ok "scripts/README.md lists every active helper"
+[ -f "$ROOT/archive/README.md" ] && [ ! -e "$ROOT/scripts/legacy" ] && [ ! -e "$ROOT/scripts/hardware" ] && [ ! -e "$ROOT/scripts/bin" ] \
+  && ok "surplus tools are archived out of active scripts/" \
+  || not_ok "surplus tools are not cleanly archived"
+grep -qF 'archive/' "$ROOT/scripts/README.md" \
+  && ok "scripts/README.md points to archive/" \
+  || not_ok "scripts/README.md missing archive/ pointer"
 
 # 3. Doc links: every relative *.md link resolves (history excluded by design).
 bad_links=0

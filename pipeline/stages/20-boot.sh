@@ -41,6 +41,7 @@ if [ "$count" -ne 1 ]; then
   exit 1
 fi
 notify_ok "$SCOPE" "DFU ready: $dir serial=$(cat "$dir/serial" 2>/dev/null || echo unknown)"
+host_old_scheme_enable "$dir" || exit 1
 
 # Record the current drivers_autoprobe in the reversible host state before the
 # engine changes it. If the engine is killed with SIGKILL, --cleanup can still
@@ -175,6 +176,7 @@ while :; do
       engine_stop
       exit 1
     fi
+    host_old_scheme_enable "$request_dir" || { engine_stop; exit 1; }
     printf 'ok\n' >"$profile_ack"
     notify_ok "$SCOPE" "profile applied; engine is launching Orchard now"
     break

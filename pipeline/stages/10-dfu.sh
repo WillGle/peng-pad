@@ -35,4 +35,5 @@ dir=$(dfu_state_dir) || {
 serial=$(cat "$dir/serial" 2>/dev/null || true)
 node=$(usb_node_for "$dir")
 notify_info "$SCOPE" "serial=${serial:-unknown} node=$node"
+host_old_scheme_enable "$dir" || exit 1
 notify_action "$SCOPE" "next: 20-boot starts the single boot engine; do not touch the cable"

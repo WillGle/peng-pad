@@ -158,7 +158,11 @@ fi
 
 # 5. udev rules
 if [ -f /run/udev/rules.d/70-orchard-installer.rules ]; then
-  pass "rule 70 installed"
+  if grep -q 'port/quirks' /run/udev/rules.d/70-orchard-installer.rules; then
+    pass "rule 70 installed (old-scheme port quirk present)"
+  else
+    bad "rule 70 installed but lacks the old-scheme port quirk (stage 10-dfu refreshes it)"
+  fi
 else
   bad "rule 70 missing (run ./pipeline/run.sh --from 10-dfu, or install scripts/core/orchard-rule.users)"
 fi

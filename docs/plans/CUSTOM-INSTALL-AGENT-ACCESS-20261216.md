@@ -1,90 +1,40 @@
-# Luồng cài Arch custom vĩnh viễn + thông port cho agent (cable + Tailscale) — để exploit GPU
+# Future plan: persistent Arch install and remote agent access
 
-Mục tiêu: 1 lần cắm dây exploit, sau đó agent tự SSH được qua cable và qua Tailscale/WiFi để làm GPU own, không cần người ôm máy.
+Status: future plan; not part of the current boot-fix step.
 
-## A. Image Arch low-resource (build 1 lần trên host, không cần máy)
+## Goal
 
-Base: `build/arch-distro/out/root-v3.ext4` + `ipad-work-arch-disk-v3.img` (đã có SHA `SHA256SUMS-v3`).
+After one cable-based exploit boot, let the agent SSH to the iPad over USB and optionally Wi-Fi/Tailscale, so hardware work does not need an operator holding the cable after boot.
 
-Bắt buộc có trong rootfs trước khi cài NAND:
-- `openssh sudo tmux mosquitto? không`: `openssh`, `sudo`, `tmux`, `tailscale`, `networkmanager`, `seatd`, `labwc`, `foot`, `wvkbd`, `mesa`, `vulkan`, `powervr fw`
-- user `tablet` + `secrets/password.txt`, `sudoers.d/tablet NOPASSWD` khi provisioning (sau own khóa lại)
-- `authorized_keys` của agent: `/home/tablet/.ssh/authorized_keys` (mode 600, owner tablet)
-- USB net cố định: `10-usb0.network` → `172.16.42.1/30`, `serial-getty@ttyGS0` enable
-- SSH cố định: `/etc/ssh/sshd_config` `PasswordAuthentication no` sau khi key ok, `PubkeyAuthentication yes`, port 22
-- Tailscale: `systemctl enable tailscaled`, `tailscale up --authkey=$TS_KEY --hostname=peng-pad --ssh` chạy lần đầu qua cable
-- GPU probe giữ nguyên: `omarchy-gpu-probe`, `arch-ipad-login-session` (pixman default, gles2 khi `GPU-PROBE PASS`), `LIBGL_ALWAYS_SOFTWARE=1` fallback
-- hostname `peng-pad`, `/boot/loader/entries/*.conf` PARTUUID đúng `e0ce46c1-...` (check `manifest.json`)
+## Image requirements
 
-QEMU check trước khi ra máy thật: multi-user, SSH fake-link, `systemctl --failed=0`.
+Base: `build/arch-distro/out/root-v3.ext4` and `ipad-work-arch-disk-v3.img`.
 
-## B. Cài vĩnh viễn vào NAND (1 lần, cần DFU + ERASE)
+Before installing to NAND, the image should include:
 
-Vì Arch chưa có `index.toml` như Omarchy, dùng đường thay-root (không cần build index):
+- `openssh`, `sudo`, `tmux`, `networkmanager`, `seatd`, `labwc`, `foot`, `wvkbd`, `mesa`, `vulkan`, and GPU firmware.
+- User `tablet`; password from `secrets/password.txt`; temporary NOPASSWD sudo during provisioning, tightened afterward.
+- Agent SSH public key in `/home/tablet/.ssh/authorized_keys` (mode 600).
+- Fixed USB network: `10-usb0.network` → `172.16.42.1/30`; serial getty enabled.
+- SSH: password login off after keys work; pubkey on; port 22.
+- Optional Tailscale: `tailscaled` enabled, first `tailscale up` over the USB cable with an auth key.
+- Hostname `peng-pad`; correct PARTUUID in `/boot/loader/entries/*.conf`.
+- Verify in QEMU first: multi-user, SSH over a fake link, no failed units.
 
-1. Cold DFU từ tắt máy, `./pipeline/run.sh --new-run --mode disk` → `PWND → 1014 → SSH` (S1). Countdown `0/1/6/7`.
-2. Boot RAM payload để mổ NAND an toàn:
-```sh
-./scripts/core/orchard-stable.sh run hardware-check --device j71 --ibss --wait 300 --busy-cpu --log logs/ram-recovery.log
-./scripts/core/orchard-stable.sh exec --host 172.16.42.1 --ram -- uname -a
-```
-3. Thay root (giữ kernel/DTB/m1n1/firmware của Orchard):
-```sh
-guest_ssh 'blockdev --setrw /dev/asp0n1 && mount -t ext4 /dev/asp0n1p2 /mnt/root'
-# từ host đẩy root-v3.ext4:
-# sudo dd if=build/arch-distro/out/root-v3.ext4 of=/dev/nbdXp2 bs=4M status=progress
-# hoặc rsync qua SSH sau mount, rồi:
-guest_ssh 'e2fsck -fn /dev/asp0n1p2; PARTUUID=$(blkid -o value -s PARTUUID /dev/asp0n1p2); sed -i "s/PARTUUID=[^ ]*/PARTUUID=$PARTUUID/" /mnt/root/boot/loader/entries/*.conf || true; umount /mnt/root'
-```
-Hoặc nếu đã có Omarchy trong NAND: mount `asp0n1p2` và rsync đè Arch lên, giữ `/boot` (kernel/initrd/DTB Orchard nguyên).
-4. Verify: `./pipeline/run.sh install --from 80-boot-installed` (DFU + `launch --ibss` hệ đã cài) → chờ `1014` + SSH, root `/dev/asp0n1p2`, `VERIFY_OK=1`.
-5. Từ đây file OS nằm vĩnh viễn trong máy. Lần bật sau vẫn cần cắm 1 lần để `checkm8 → iBSS → m1n1`, boot xong rút dây dùng độc lập.
+## Install to internal storage (later, destructive)
 
-An toàn: pin ≥40% + sạc tường 12W, giữ IPSW + `idevicerestore-reset.sh`, `ALLOW_INTERNAL=1` + gõ `ERASE`, 1 try 1 log, fail là `Ctrl-C` + cold DFU.
+Arch has no Orchard `index.toml` yet. The plan is to replace the installed root while keeping Orchard's kernel, DTB, m1n1, and firmware:
 
-## C. Thông port cho agent — 2 đường song song
+1. Boot the verified image over USB/NBD once; confirm SSH.
+2. Boot a RAM payload for a safe look at NAND.
+3. Replace the root filesystem (`/dev/asp0n1p2`) with `root-v3.ext4` and fix the root PARTUUID in boot entries.
+4. Reboot the installed system and verify SSH, root device, and `systemctl --failed`.
 
-### C1. Cable (luôn có khi exploit, độ trễ thấp)
-Host NCM `172.16.42.2/30` ↔ iPad `172.16.42.1/30`, MTU 1500, driver `cdc_ncm`:
-```sh
-# host (pipeline tự làm ở 30-guest-verify, làm tay khi debug):
-ifc=$(./debug/net.sh | grep -o 'en.*\|usb.*' | head -1)
-sudo ip addr add 172.16.42.2/30 dev $ifc
-sudo ip link set $ifc up
-ping -c1 -W1 172.16.42.1
-ssh -F /dev/null -i ~/.cache/orchard/private/ssh/id_ed25519 -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no tablet@172.16.42.1 'uname -a; findmnt -rn -o SOURCE /'
-```
-Agent dùng key riêng (không dùng key orchard ephemeral):
-```sh
-ssh -i agent-peng-pad.key -o StrictHostKeyChecking=no tablet@172.16.42.1
-```
-Mất NCM (ngủ, rút): tap Home/màn hình, giữ cáp, `ncm_wait 90` + `guest_wait 120`.
+Safety: charged battery on wall power, rollback IPSW ready, `ALLOW_INTERNAL=1` and typed `ERASE`, one attempt per log, cold DFU after a failure.
 
-### C2. Tailscale qua WiFi (để rút dây vẫn SSH được, agent tiếp tục GPU)
-Provision 1 lần qua cable:
-```sh
-ssh tablet@172.16.42.1 'nmcli d wifi list; nmcli d wifi connect "SSID" password "PASS"'
-ssh tablet@172.16.42.1 'sudo tailscale up --authkey=tskey-auth-XXX --hostname=peng-pad --ssh; tailscale status; tailscale ip -4'
-# host/agent:
-tailscale status | grep peng-pad
-ssh tablet@100.x.y.z 'uname -a'
-```
-Lockdown sau khi key ok:
-- `tailscale up --ssh --advertise-tags=tag:lab` + ACL chỉ agent ssh:22
-- trên máy: `PasswordAuthentication no`, chỉ key agent + key dự phòng, `sudo` cần pw (đổi khỏi `secrets/password.txt` default)
-- `systemctl enable sshd tailscaled NetworkManager seatd`
-- đặt `Hostname=peng-pad`, `tailscale set --hostname=peng-pad` persistent sau reboot
+## Agent access paths
 
-Từ đây agent có 2 path: `172.16.42.1` (cable, khi boot) và `100.x` (tailscale, khi đã vào desktop + WiFi). Mất WiFi vẫn còn cable, mất cable vẫn còn tailscale nếu máy còn pin.
+- **USB cable:** host `172.16.42.2/30` ↔ iPad `172.16.42.1/30`, `cdc_ncm`, SSH as `tablet`. Pipeline stage 30 sets this up; debug tools can inspect it.
+- **Wi-Fi/Tailscale:** optional second path after the system is installed and keys are working.
 
-## D. Agent tiếp tục exploit GPU own (sau khi SSH thông)
-
-Chạy headless, không cần màn:
-```sh
-ssh tablet@TAILNET 'dmesg | grep -i -E "powervr|drm|z2|tristar|asp"; ls -l /dev/dri/; vulkaninfo --summary; glxinfo -B'
-ssh tablet@TAILNET 'cat /proc/cmdline; lsmod; journalctl -t omarchy-gpu-probe -b; cat ~/.local/state/omarchy/gpu-* 2>/dev/null'
-ssh tablet@TAILNET 'WLR_RENDERER=pixman labwc -v; upower -d; cat /sys/class/power_supply/*/capacity /sys/class/thermal/thermal_zone*/temp'
-```
-Vòng lặp: `pixman baseline (stable, nhiều CPU) ↔ gles2/Zink experimental (ít CPU, nhiều RAM, boot ~2p, chưa 3/3)` — đo `fps/timestamp 16-17ms`, `RAM<300M idle`, `CPU idle>95%`, `% pin/giờ`, temp. Mọi lần đổi driver là 1 try + 1 log + cold boot.
-
-Mất cả 2 đường: người cầm máy tap Home, check `1014`, `ping 172.16.42.1`, `tailscale status`, cold DFU lại từ off.
+Keep the password, PIN, and private keys out of git and logs.

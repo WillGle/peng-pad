@@ -13,8 +13,13 @@ done
 
 if [ -f "$RULE_70" ]; then
   debug_ok "rule 70 is active from /run; usbmuxd is kept stopped"
-  debug_info "first lines of $RULE_70:"
-  sed -n '1,8p' "$RULE_70" | sed 's/^/  /'
+  if grep -q 'port/quirks' "$RULE_70"; then
+    debug_ok "rule 70 has the old-scheme port quirk line"
+  else
+    debug_warn "rule 70 lacks the old-scheme port quirk line; stage 10 refreshes it"
+  fi
+  debug_info "old-scheme line of $RULE_70:"
+  grep 'port/quirks' "$RULE_70" | sed 's/^/  /' || true
 else
   debug_warn "rule 70 is not installed in /run; 10-dfu or 60-dfu will install it"
 fi

@@ -855,20 +855,19 @@ grep -q -- '-- system --' "$ROOT/scripts/core/hwcheck-baseline.sh" &&
   not_ok "stage 30 labels failed units and prints a summary"
 
 # ---------------------------------------------------------------------------
-# 11. Legacy automatic launchers are guarded
+# 11. Surplus tools are archived; active scripts stay in scripts/
 # ---------------------------------------------------------------------------
-ws=$(new_ws) || exit 1
-before=$(find "$ws/state" "$ws/logs" -type f 2>/dev/null | sort)
-legacy=(watchdog.sh hold-home-loop.sh orchard-disk-arch.sh wait-and-hwcheck.sh)
-errors=""
-for name in "${legacy[@]}"; do
-  run_cmd env -u ALLOW_LEGACY_AUTO timeout 10 "$ws/scripts/legacy/$name"
-  [ "$LAST_RC" -eq 2 ] || errors+="$name rc=$LAST_RC"$'\n'
-  [[ "$LAST_OUT" == *"legacy automatic launcher"* ]] || errors+="$name missing guard text"$'\n'
+for old in scripts/legacy scripts/hardware scripts/bin; do
+  [ ! -e "$ROOT/$old" ] || not_ok "archived dir still active: $old"
 done
-[ -z "$errors" ] && ok "legacy launchers refuse before writing" || not_ok "legacy launchers refuse before writing" "$errors"
-after=$(find "$ws/state" "$ws/logs" -type f 2>/dev/null | sort)
-assert_eq "legacy guard did not create state/log files" "$before" "$after"
+[ ! -e "$ROOT/scripts/legacy" ] && [ ! -e "$ROOT/scripts/hardware" ] && [ ! -e "$ROOT/scripts/bin" ] &&
+  ok "surplus tools moved out of active scripts/" || not_ok "surplus tools still under scripts/"
+[ -f "$ROOT/archive/README.md" ] &&
+  [ -f "$ROOT/archive/scripts/legacy/legacy-auto-guard.sh" ] &&
+  [ -f "$ROOT/archive/scripts/hardware/experiment-monitor.sh" ] &&
+  [ -f "$ROOT/archive/scripts/image/orchard-install-disk.sh" ] &&
+  [ -f "$ROOT/archive/scripts/bin/orchard" ] &&
+  ok "archived tools preserved under archive/" || not_ok "archived tools missing from archive/"
 
 # ---------------------------------------------------------------------------
 printf '\n# %d passed, %d failed\n' "$PASS" "$FAIL"

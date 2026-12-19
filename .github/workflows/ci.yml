@@ -2,7 +2,7 @@
 #
 # Heavy artifacts (32 GB disk image, IPSW, Orchard file cache) are gitignored
 # and cannot be built on hosted runners, so CI builds the validation report
-# instead. The real image is rebuilt locally with scripts/rebuild-arch-offline.sh.
+# instead. The real image is rebuilt locally with scripts/image/rebuild-arch-offline.sh.
 #
 # Stages:
 #   1. syntax  - bash -n over every shell file, py_compile over helpers
@@ -24,7 +24,7 @@ jobs:
       - name: shell syntax
         run: find pipeline lib debug scripts tests -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: python syntax
-        run: python3 -m py_compile scripts/*.py
+        run: find scripts -name '*.py' -print0 | xargs -0 -n1 python3 -m py_compile
 
   offline:
     runs-on: ubuntu-latest

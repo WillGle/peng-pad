@@ -577,7 +577,7 @@ host_apply_profile() {
 
 host_rule_install() {
   need_root || return 1
-  if [ -f "$RULE_70" ]; then
+  if [ -f "$RULE_70" ] && cmp -s "$ROOT/scripts/core/orchard-rule.users" "$RULE_70"; then
     notify_info host "rule 70 already installed"
     return 0
   fi
@@ -586,6 +586,42 @@ host_rule_install() {
   "${SUDO[@]}" udevadm control --reload-rules 2>/dev/null || true
   "${SUDO[@]}" udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=05ac 2>/dev/null || true
   notify_ok host "installed rule 70: $RULE_70"
+}
+
+# host_old_scheme_enable <dfu-sysfs-dir>
+#   Turn on bit 0 of the port quirks (USB_PORT_QUIRK_OLD_SCHEME) for this
+#   device's USB port. A7 pwned BootROM fails enumeration under the new scheme
+#   on some Linux hosts (Orchard #934); the udev rule normally sets this on
+#   arrival, and this is the explicit pre-launch check/fallback.
+host_old_scheme_enable() {
+  local dir=${1:-} port quirks value new
+  [ -n "$dir" ] || return 0
+  port=$(readlink -f "$dir/port" 2>/dev/null || true)
+  [ -n "$port" ] || return 0
+  quirks="$port/quirks"
+  if [ ! -r "$quirks" ]; then
+    notify_warn host "USB port quirks not readable: $quirks"
+    return 0
+  fi
+  value=$(cat "$quirks" 2>/dev/null || true)
+  case "$value" in
+    ''|*[!0-9a-fA-F]*)
+      notify_warn host "USB port quirks unreadable: $quirks"
+      return 0
+      ;;
+  esac
+  if [ $((0x$value & 1)) -eq 1 ]; then
+    notify_info host "USB port: old enumeration scheme on ($(basename "$dir") quirks=$value)"
+    return 0
+  fi
+  need_root || return 1
+  new=$(printf '%x' $((0x$value | 1)))
+  if printf '%s\n' "$new" | "${SUDO[@]}" tee "$quirks" >/dev/null 2>&1; then
+    notify_ok host "USB port: old enumeration scheme turned on ($(basename "$dir") quirks=$new)"
+  else
+    notify_warn host "could not set old enumeration scheme on $quirks"
+  fi
+  return 0
 }
 
 host_usbmuxd_stop() {
